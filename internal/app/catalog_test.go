@@ -8,9 +8,9 @@ import (
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 )
 
-// alike are the genes of Europa Universalis 5 that are Victoria 3's under
-// another key, by their key, which share its name: a game has only one of
-// them, so the panel never shows both.
+// alike are the genes of Europa Universalis 5 and Crusader Kings 3 that are
+// Victoria 3's under another key, by their key, which share its name: a game
+// has only one of them, so the panel never shows both.
 var alike = map[string]string{
 	"gene_eye_spacing":         "gene_eye_distance",
 	"gene_eye_open":            "gene_eye_shut",
@@ -23,6 +23,55 @@ var alike = map[string]string{
 	"eyes":                     "eye_accessory",
 	"eyelashes":                "eye_lashes_accessory",
 	"mouth_inside":             "teeth_accessory",
+
+	// Crusader Kings 3's.
+	"face_detail_temple_def":             "gene_temple_def",
+	"gene_bs_forehead_brow_width":        "gene_forehead_brow_width",
+	"gene_bs_forehead_brow_forward":      "gene_forehead_brow_forward",
+	"gene_bs_forehead_brow_curve":        "gene_forehead_brow_curve",
+	"gene_bs_forehead_brow_inner_height": "gene_forehead_brow_inner_height",
+	"gene_bs_forehead_brow_outer_height": "gene_forehead_brow_outer_height",
+	"gene_bs_eye_size":                   "gene_eye_size",
+	"face_detail_eye_socket":             "gene_eye_socket",
+	"gene_bs_eye_upper_lid_size":         "gene_eye_upper_lid_size",
+	"face_detail_eye_lower_lid_def":      "gene_eye_lower_lid_def",
+	"gene_bs_eye_fold_shape":             "gene_eye_fold_shape",
+	"eyelashes_accessory":                "eye_lashes_accessory",
+	"gene_bs_nose_size":                  "gene_nose_size",
+	"gene_bs_nose_length":                "gene_nose_length",
+	"gene_bs_nose_height":                "gene_nose_height",
+	"gene_bs_nose_forward":               "gene_nose_forward",
+	"gene_bs_nose_ridge_angle":           "gene_nose_ridge_angle",
+	"gene_bs_nose_ridge_width":           "gene_nose_ridge_width",
+	"face_detail_nose_ridge_def":         "gene_nose_ridge_def",
+	"gene_bs_nose_tip_width":             "gene_nose_tip_width",
+	"gene_bs_nose_tip_angle":             "gene_nose_tip_angle",
+	"gene_bs_nose_tip_forward":           "gene_nose_tip_forward",
+	"face_detail_nose_tip_def":           "gene_nose_tip_def",
+	"gene_bs_nose_nostril_width":         "gene_nose_nostril_width",
+	"gene_bs_nose_nostril_height":        "gene_nose_nostril_height",
+	"gene_bs_cheek_height":               "gene_cheek_height",
+	"gene_bs_cheek_width":                "gene_cheek_width",
+	"gene_bs_cheek_forward":              "gene_cheek_forward",
+	"face_detail_cheek_fat":              "gene_cheek_fat",
+	"face_detail_cheek_def":              "gene_cheek_def",
+	"gene_bs_mouth_upper_lip_full":       "gene_mouth_upper_lip_full",
+	"gene_bs_mouth_upper_lip_width":      "gene_mouth_upper_lip_width",
+	"gene_bs_mouth_upper_lip_def":        "gene_mouth_upper_lip_def",
+	"gene_bs_mouth_lower_lip_full":       "gene_mouth_lower_lip_full",
+	"gene_bs_mouth_lower_lip_width":      "gene_mouth_lower_lip_width",
+	"gene_bs_mouth_lower_lip_def":        "gene_mouth_lower_lip_def",
+	"gene_bs_mouth_lower_lip_pad":        "gene_mouth_lower_lip_pad",
+	"gene_bs_mouth_philtrum_width":       "gene_mouth_philtrum_width",
+	"gene_bs_mouth_philtrum_def":         "gene_mouth_philtrum_def",
+	"gene_bs_mouth_philtrum_shape":       "gene_mouth_philtrum_shape",
+	"gene_bs_jaw_def":                    "gene_jaw_def",
+	"face_detail_chin_def":               "gene_chin_def",
+	"gene_bs_ear_size":                   "gene_ear_size",
+	"gene_bs_ear_angle":                  "gene_ear_angle",
+	"gene_bs_ear_outward":                "gene_ear_out",
+	"gene_bs_ear_inner_shape":            "gene_ear_inner_shape",
+	"complexion":                         "gene_complexion",
 }
 
 // Every gene the catalogue knows is in one category, under a name of its

@@ -128,12 +128,12 @@ func TestSavingDNA(t *testing.T) {
 	}
 
 	// Victoria 3's Lincoln, or the first character of a game without him,
-	// and a gene of the nose either game has.
-	character, noseGene := "dna_abraham_lincoln", "gene_nose_size"
+	// and the gene of the nose the game has.
+	character, noseGene := "dna_abraham_lincoln", installedOf(p.game).nose
 	if !p.characters.Has(character) {
 		keys := p.characters.Keys()
 		slices.Sort(keys)
-		character, noseGene = keys[0], "gene_nose_width"
+		character = keys[0]
 	}
 
 	application.state.picker.kind = pickCharacters

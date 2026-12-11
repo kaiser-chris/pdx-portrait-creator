@@ -1,6 +1,8 @@
 package app
 
 import (
+	"maps"
+
 	"github.com/kaiser-chris/pdx-asset-go/render"
 	"github.com/kaiser-chris/pdx-parser-go/crusaderkings3"
 	"github.com/kaiser-chris/pdx-parser-go/europauniversalis5"
@@ -152,4 +154,20 @@ func (a assembly) links() []render.JointLink {
 	}
 
 	return links
+}
+
+// palettesOf are the palettes the colours of a portrait are picked from, by
+// what each colours: those the assembly names, as Crusader Kings 3's portrait
+// types do, and palettePaths for those it does not. The palettes of how the
+// colours shine, the assembly's Properties, are not drawn with.
+func palettesOf(a assembly) map[string]string {
+	paths := maps.Clone(palettePaths)
+
+	for what, path := range map[string]string{"skin": a.Colors.Skin, "hair": a.Colors.Hair, "eye": a.Colors.Eye} {
+		if path != "" {
+			paths[what] = path
+		}
+	}
+
+	return paths
 }

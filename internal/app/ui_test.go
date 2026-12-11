@@ -20,6 +20,7 @@ import (
 	"github.com/kaiser-chris/pdx-parser-go/database"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 
+	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/gui"
 )
 
@@ -194,6 +195,48 @@ func TestPortraitOfAFolderWithoutABody(t *testing.T) {
 	}
 }
 
+// installed is what the installed-game tests look for in a game, which each
+// game names its own way.
+type installed struct {
+	// nose is the gene of the nose changed: the size of the nose where the
+	// game has one, which Europa Universalis 5 does not.
+	nose string
+
+	// aged are morph genes that age the face, drawn on an old man. Crusader
+	// Kings 3 ages a face by the age presets of its other genes, and has none
+	// of its own.
+	aged []string
+
+	// ethnicity is an ethnicity that gives the hair a colour, and character
+	// a character with hair, drawn with the head.
+	ethnicity, character string
+}
+
+// installedGames are what the installed-game tests look for, by game.
+var installedGames = map[game.Game]installed{
+	game.Victoria3: {
+		nose: "gene_nose_size", aged: []string{"gene_crowfeet", "gene_old_forehead"},
+		ethnicity: "caucasian_blond", character: "dna_abraham_lincoln",
+	},
+	game.EuropaUniversalis5: {
+		nose: "gene_nose_width", aged: []string{"gene_aging_eyes", "gene_aging_forehead"},
+		ethnicity: "european_nordic_blonde_ethnicity", character: "eng_oliver_cromwell",
+	},
+	game.CrusaderKings3: {
+		nose: "gene_bs_nose_size", ethnicity: "caucasian_blond", character: "200500_knut_eriksson",
+	},
+}
+
+// installedOf is what the installed-game tests look for in a game, Victoria
+// 3's for one not told apart.
+func installedOf(of game.Game) installed {
+	if data, ok := installedGames[of]; ok {
+		return data
+	}
+
+	return installedGames[game.Victoria3]
+}
+
 // With the game configured, the male body and head are loaded, morphed by
 // the genes of a character and drawn into the portrait panel. It is skipped
 // unless PDX_GAME_DIR points at the game.
@@ -282,13 +325,15 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 
 	var nose *morphGene
 
+	noseGene := installedOf(portrait.game).nose
+
 	for index := range character.morphs {
 		morph := &character.morphs[index]
 		if morph.drawn {
 			morphing++
 		}
 
-		if morph.gene.Key == "gene_nose_size" {
+		if morph.gene.Key == noseGene {
 			nose = morph
 		}
 
@@ -314,11 +359,11 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 		t.Error("changing the size of the nose changed nothing drawn")
 	}
 
-	if keys, counts := character.changes(); !keys["gene_nose_size"] || counts[nose.category] != 1 || len(keys) != 1 {
+	if keys, counts := character.changes(); !keys[noseGene] || counts[nose.category] != 1 || len(keys) != 1 {
 		t.Errorf("changes = %v, %v; want the nose alone", keys, counts)
 	}
 
-	character.resetGene("gene_nose_size")
+	character.resetGene(noseGene)
 
 	if nose.value != neutralValue {
 		t.Errorf("the nose is at %d after resetting it, want %d", nose.value, neutralValue)
@@ -439,15 +484,22 @@ func stagedInEnvironments(t *testing.T, application *App) {
 		}
 	}
 
+	// Victoria 3 tonemaps by the ACES curve, the others by the Uncharted
+	// curve their settings shape.
 	lighting := staging.lighting(portrait)
-	if lighting == nil || len(lighting.Lights) == 0 || lighting.Environment == nil || lighting.Shadow == nil || !lighting.ACES {
-		t.Fatalf("lighting = %+v, want the environment's lights, cubemap, shadow and the ACES tonemap", lighting)
+	if lighting == nil || len(lighting.Lights) == 0 || lighting.Environment == nil || lighting.Shadow == nil {
+		t.Fatalf("lighting = %+v, want the environment's lights, cubemap and shadow", lighting)
 	}
 
-	// The ambient occlusion is drawn where the settings ask for it.
+	if aces := portrait.game == game.Victoria3; lighting.ACES != aces || (lighting.Tonemap != nil) == aces {
+		t.Errorf("ACES %v, tonemap %+v; want %v tonemapped as it is", lighting.ACES, lighting.Tonemap, portrait.game)
+	}
+
+	// The ambient occlusion is drawn where the settings ask for it, in a game
+	// graded with it.
 	ssao, ok := staging.settings.SSAO.Get()
-	if asked := ok && ssao.Enabled; asked != (lighting.Occlusion != nil) {
-		t.Errorf("occlusion %+v, want one %v as the settings ask", lighting.Occlusion, asked)
+	if asked := ok && ssao.Enabled && staging.grading.occludes; asked != (lighting.Occlusion != nil) {
+		t.Errorf("occlusion %+v, want one %v as the settings and the grading ask", lighting.Occlusion, asked)
 	}
 
 	portrait.animation.paused = true
@@ -487,17 +539,18 @@ func startingPoints(t *testing.T, application *App) {
 	t.Helper()
 
 	portrait := application.portrait
+	data := installedOf(portrait.game)
 
 	application.openPicker(pickEthnicities)
-	application.pick("caucasian_blond")
+	application.pick(data.ethnicity)
 	application.Step()
 
-	if portrait.basis.kind != basisEthnicity || portrait.basis.key != "caucasian_blond" {
-		t.Errorf("basis = %+v, want caucasian_blond", portrait.basis)
+	if portrait.basis.kind != basisEthnicity || portrait.basis.key != data.ethnicity {
+		t.Errorf("basis = %+v, want %s", portrait.basis, data.ethnicity)
 	}
 
 	if hair, ok := portrait.character.colour("hair"); !ok || hair.value == [2]int32{} {
-		t.Errorf("the hair colour of caucasian_blond is %+v, want the ethnicity's", hair)
+		t.Errorf("the hair colour of %s is %+v, want the ethnicity's", data.ethnicity, hair)
 	}
 
 	if portrait.viewer.Look.HairColor == render.DefaultLook.HairColor {
@@ -505,11 +558,11 @@ func startingPoints(t *testing.T, application *App) {
 	}
 
 	application.state.picker.kind = pickCharacters
-	application.pick("dna_abraham_lincoln")
+	application.pick(data.character)
 	waitForHead(t, application)
 
 	if portrait.basis.kind != basisCharacter || len(portrait.parts) <= 3 {
-		t.Errorf("basis %+v drawn with %v, want Lincoln's hair and beard as well as his eyes, eyelashes and teeth", portrait.basis, portrait.parts)
+		t.Errorf("basis %+v drawn with %v, want %s's hair as well as the eyes, eyelashes and teeth", portrait.basis, portrait.parts, data.character)
 	}
 
 	if dump := os.Getenv("PDX_DUMP_DIR"); dump != "" {
@@ -531,16 +584,29 @@ func startingPoints(t *testing.T, application *App) {
 		t.Fatalf("problem %v, sex %v, want a woman", portrait.problem, portrait.sex)
 	}
 
-	if portrait.basis.key != "dna_abraham_lincoln" {
+	if portrait.basis.key != data.character {
 		t.Errorf("basis = %+v after changing the sex, want it kept", portrait.basis)
 	}
 
-	// A girl is drawn with the woman's body and head, so becoming one loads
-	// nothing; only the settings of the genes change.
+	// In Victoria 3 a girl is drawn with the woman's body and head, so
+	// becoming one loads nothing and only the settings of the genes change;
+	// the other games give a girl a body of her own, which is loaded anew.
+	womanBody, womanHead := portrait.assembly.entities(genes.Female)
+	girlBody, girlHead := portrait.assembly.entities(genes.Girl)
+	same := womanBody == girlBody && womanHead == girlHead
+
 	application.start(portrait.basis, portrait.character.dna(), genes.Girl)
 
-	if portrait.loading || portrait.sex != genes.Girl || portrait.character.sex != genes.Girl {
-		t.Errorf("loading %v, sex %v; want a girl without loading anew", portrait.loading, portrait.sex)
+	if same && portrait.loading {
+		t.Error("becoming a girl loads anew, though she is drawn as the woman is")
+	}
+
+	if !same {
+		waitForPortrait(t, application)
+	}
+
+	if portrait.problem != nil || portrait.sex != genes.Girl || portrait.character.sex != genes.Girl {
+		t.Errorf("problem %v, sex %v; want a girl", portrait.problem, portrait.sex)
 	}
 
 	application.Step()
@@ -607,7 +673,7 @@ func agedDecals(t *testing.T, application *App) {
 		t.Fatalf("%d decals are laid at the whole of a life, over %v; want wrinkles over the head", len(decals), laid)
 	}
 
-	for _, gene := range []string{"gene_crowfeet", "gene_old_forehead"} {
+	for _, gene := range installedOf(portrait.game).aged {
 		found := false
 
 		for _, morph := range character.morphs {
@@ -818,16 +884,31 @@ func TestReferences(t *testing.T) {
 	}
 }
 
-// An animation variant that holds a prop has it hung from its joint, a sabre
-// from the hand and a pipe from the lips, and the default of the set lets go
-// of it again.
+// animationProps are the variants of idle each game's installed-game test
+// plays, each holding one prop: the entity it holds, where the game says it,
+// and the joint it is hung from, or the start of its name. Europa Universalis
+// 5's animations hold no props.
+var animationProps = map[game.Game][]struct{ variant, entity, joint string }{
+	game.Victoria3: {
+		{"saber_pop_idle", "prop_saber_entity", "bn_l_prop"},
+		{"smoker_character_idle", "", "bn_h_mouth_"},
+	},
+	game.CrusaderKings3: {
+		{"imprisoned_house_arrest", "shackles_arrest_01_entity", "bn_r_prop"},
+	},
+}
+
+// An animation variant that holds a prop has it hung from its joint, such as
+// a sabre from the hand and a pipe from the lips, and the default of the set
+// lets go of it again. Where the game has a props gene, as Victoria 3 does, a
+// prop it picks is held beside the animation's.
 func TestAnimationProps(t *testing.T) {
-	game := os.Getenv("PDX_GAME_DIR")
-	if game == "" {
+	folder := os.Getenv("PDX_GAME_DIR")
+	if folder == "" {
 		t.Skip("set PDX_GAME_DIR to the game folder to run this test")
 	}
 
-	application, _ := startApp(t, fmt.Sprintf(`{"Folders":[{"Name":"game","Path":%q}],"InterfaceScale":1}`, game))
+	application, _ := startApp(t, fmt.Sprintf(`{"Folders":[{"Name":"game","Path":%q}],"InterfaceScale":1}`, folder))
 	defer application.Close()
 
 	waitForPortrait(t, application)
@@ -835,6 +916,11 @@ func TestAnimationProps(t *testing.T) {
 
 	p := application.portrait
 	playing := &p.animation
+
+	cases := animationProps[p.game]
+	if len(cases) == 0 {
+		t.Skipf("%v's animations hold no props", p.game)
+	}
 
 	settle := func() {
 		t.Helper()
@@ -851,10 +937,7 @@ func TestAnimationProps(t *testing.T) {
 		t.Fatal("the props were not read in time")
 	}
 
-	for _, test := range []struct{ variant, entity, joint string }{
-		{"saber_pop_idle", "prop_saber_entity", "bn_l_prop"},
-		{"smoker_character_idle", "", "bn_h_mouth_"},
-	} {
+	for _, test := range cases {
 		playing.chosen, playing.variant = "idle", test.variant
 		playing.restart(p.sex)
 		settle()
@@ -890,6 +973,14 @@ func TestAnimationProps(t *testing.T) {
 		}
 	}
 
+	if p.game != game.Victoria3 {
+		if prop != nil {
+			t.Errorf("%v has a props gene, which only Victoria 3 is known to have", p.game)
+		}
+
+		return
+	}
+
 	if prop == nil || prop.hidden || categories[prop.category].id != "props" {
 		t.Fatalf("the props gene is %+v, want it listed under Props", prop)
 	}
@@ -905,7 +996,7 @@ func TestAnimationProps(t *testing.T) {
 
 	// An animation's prop is held beside the one the DNA picks, as the game
 	// holds them.
-	playing.variant = "saber_pop_idle"
+	playing.variant = cases[0].variant
 	playing.restart(p.sex)
 	settle()
 
@@ -916,8 +1007,8 @@ func TestAnimationProps(t *testing.T) {
 
 	slices.Sort(held)
 
-	if !slices.Equal(held, []string{"prop_saber_entity", "prop_walkingcane_entity"}) || len(p.models()) != 4 {
-		t.Errorf("with a sabre played and a cane picked, the portrait holds %v, want both", held)
+	if !slices.Equal(held, []string{cases[0].entity, "prop_walkingcane_entity"}) || len(p.models()) != 4 {
+		t.Errorf("with %s played and a cane picked, the portrait holds %v, want both", cases[0].variant, held)
 	}
 }
 
@@ -950,12 +1041,12 @@ func waitForRebuild(t *testing.T, application *App) {
 // read again with them, posed with it, and the picture changes. It is skipped
 // unless PDX_GAME_DIR points at the game.
 func TestLooksDressThePortrait(t *testing.T) {
-	game := os.Getenv("PDX_GAME_DIR")
-	if game == "" {
+	folder := os.Getenv("PDX_GAME_DIR")
+	if folder == "" {
 		t.Skip("set PDX_GAME_DIR to the game folder to run this test")
 	}
 
-	application, _ := startApp(t, fmt.Sprintf(`{"Folders":[{"Name":"game","Path":%q}],"InterfaceScale":1}`, game))
+	application, _ := startApp(t, fmt.Sprintf(`{"Folders":[{"Name":"game","Path":%q}],"InterfaceScale":1}`, folder))
 	defer application.Close()
 
 	waitForPortrait(t, application)
@@ -973,9 +1064,16 @@ func TestLooksDressThePortrait(t *testing.T) {
 		t.Errorf("before it is turned on, the portrait is dressed in %v", portrait.bodyParts)
 	}
 
+	// Victoria 3 and Europa Universalis 5 give their clothes a fallback;
+	// Crusader Kings 3's clothes are those of its ruler designer, a single
+	// look without one.
 	clothes, ok := portrait.modifiers.Get("clothes")
-	if !ok || clothes.Fallback == "" {
-		t.Fatalf("the game has no clothes with a fallback: %+v", clothes)
+	if !ok {
+		t.Fatal("the game has no clothes")
+	}
+
+	if clothes.Fallback == "" && portrait.game != game.CrusaderKings3 {
+		t.Errorf("%v's clothes have no fallback", portrait.game)
 	}
 
 	dress := func(look string) {
@@ -987,19 +1085,27 @@ func TestLooksDressThePortrait(t *testing.T) {
 
 	dress("")
 
-	if len(portrait.bodyParts) > 0 {
-		t.Errorf("with no clothes picked, the body is drawn with %v", portrait.bodyParts)
+	// Crusader Kings 3 dresses the legs by a group of their own, legwear,
+	// which the looks dress in whatever the clothes are.
+	undressed := slices.Clone(portrait.bodyParts)
+	if len(undressed) > 0 && portrait.game != game.CrusaderKings3 {
+		t.Errorf("with no clothes picked, the body is drawn with %v", undressed)
 	}
-
-	dress(clothes.Fallback)
 
 	// Victoria 3's fallback dresses a character in its default clothes;
 	// Europa Universalis 5's is no clothes at all, its template no_clothes,
-	// which draws none.
-	fallback := slices.Clone(portrait.bodyParts)
-	if len(fallback) > 0 {
-		if changed := differingPixels(bare, portrait.viewer.Image()); changed < 1000 {
-			t.Errorf("in the fallback %s, %d pixels changed", clothes.Fallback, changed)
+	// which draws none. Other clothes than the undressed portrait's are
+	// looked for where there is no fallback.
+	fallback := undressed
+
+	if clothes.Fallback != "" {
+		dress(clothes.Fallback)
+		fallback = slices.Clone(portrait.bodyParts)
+
+		if len(fallback) > 0 {
+			if changed := differingPixels(bare, portrait.viewer.Image()); changed < 1000 {
+				t.Errorf("in the fallback %s, %d pixels changed", clothes.Fallback, changed)
+			}
 		}
 	}
 

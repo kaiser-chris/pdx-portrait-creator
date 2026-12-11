@@ -48,7 +48,8 @@ const headPose = "head"
 const emptyAccessory = "empty"
 
 // palettePaths are the palettes the colours of a portrait are picked from, by
-// what each colours, as the colour genes name it.
+// what each colours, as the colour genes name it, where the assembly does not
+// name them; see palettesOf.
 var palettePaths = map[string]string{
 	"skin": "gfx/portraits/skin_palette.dds",
 	"hair": "gfx/portraits/hair_palette.dds",
@@ -395,7 +396,7 @@ func readPortrait(set *folders.Set, sex genes.Sex, dna *genes.DNA, from basis) p
 	// picked from by the two numbers a DNA gives each.
 	result.palettes, result.swatches = map[string]*texture.Image{}, map[string]*image.RGBA{}
 
-	for what, path := range palettePaths {
+	for what, path := range palettesOf(built) {
 		palette, err := readTexture(set, path)
 		if err != nil {
 			result.diagnostics = append(result.diagnostics, report.Diagnostic{Severity: report.SeverityWarning, Subject: path, Message: err.Error() + "; drawn in a stand in colour"})
