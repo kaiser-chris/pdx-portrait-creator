@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/config"
+	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 )
 
 // folderEntry is one row of the settings window's folder table. The settings
@@ -33,6 +34,10 @@ type state struct {
 	// Settings window buffers.
 	interfaceScale float32
 	folders        []folderEntry
+
+	// games are the games of the folders typed into the folder table, by
+	// path; see detected.
+	games map[string]game.Game
 
 	// popupWasOpen records whether a popup, such as the list of a combo box,
 	// was open as the frame began, which decides who a press of Escape was
@@ -140,9 +145,49 @@ func newState(settings *config.Settings) state {
 // loadFrom resets the settings window buffers to the stored configuration.
 func (s *state) loadFrom(settings *config.Settings) {
 	s.interfaceScale = settings.InterfaceScale
+	s.games = nil
 
 	s.folders = make([]folderEntry, 0, len(settings.Folders))
 	for _, folder := range settings.Folders {
 		s.folders = append(s.folders, folderEntry{Name: folder.Name, Path: folder.Path})
 	}
+}
+
+// folderGame is the game the folder in a row of the folder table is read as:
+// the game it is for, or for a mod that gives no sign of its game, the game
+// of the folders above it, as game.Of reads the whole list. Unknown for a
+// folder that holds no game files.
+func (s *state) folderGame(index int) game.Game {
+	if s.detected(s.folders[index].Path) == game.Unknown {
+		return game.Unknown
+	}
+
+	for above := index; above >= 0; above-- {
+		switch detected := s.detected(s.folders[above].Path); detected {
+		case game.EuropaUniversalis5, game.CrusaderKings3:
+			return detected
+		}
+	}
+
+	return game.Victoria3
+}
+
+// detected is the game a folder is laid out as. Telling it looks at a handful
+// of folders on disk, too many to look at for every row in every frame, so
+// it is remembered by path until the table is filled from the settings
+// again. The paths typed on the way to the one meant are remembered too,
+// which costs too little to be worth sparing.
+func (s *state) detected(path string) game.Game {
+	if found, ok := s.games[path]; ok {
+		return found
+	}
+
+	if s.games == nil {
+		s.games = map[string]game.Game{}
+	}
+
+	found := game.Detect(path)
+	s.games[path] = found
+
+	return found
 }

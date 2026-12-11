@@ -11,6 +11,8 @@ import (
 	"github.com/kaiser-chris/pdx-parser-go/database"
 	"github.com/kaiser-chris/pdx-parser-go/folders"
 	staged "github.com/kaiser-chris/pdx-parser-go/portrait"
+
+	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 )
 
 // The game stages a portrait in an environment, which lights it, and looks
@@ -63,9 +65,9 @@ type cubemapRead struct {
 
 // prepare takes what a load read. An environment picked before stays picked
 // where the folders still have it; otherwise the default is.
-func (s *staging) prepare(set *folders.Set, environments database.Table[staged.Environment], cameras database.Table[staged.PortraitCamera], settings staged.Settings) {
+func (s *staging) prepare(of game.Game, set *folders.Set, environments database.Table[staged.Environment], cameras database.Table[staged.PortraitCamera], settings staged.Settings) {
 	s.set, s.environments, s.cameras, s.settings = set, environments, cameras, settings
-	s.grading = gradingOf(set)
+	s.grading = gradingOf(of)
 
 	if s.read == nil {
 		s.read = make(chan cubemapRead, 4)

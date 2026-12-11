@@ -3,25 +3,26 @@ package app
 import (
 	"github.com/kaiser-chris/pdx-asset-go/render"
 	"github.com/kaiser-chris/pdx-asset-go/texture"
-	"github.com/kaiser-chris/pdx-parser-go/folders"
 	staged "github.com/kaiser-chris/pdx-parser-go/portrait"
+
+	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 )
 
 // The games light their portraits with the same shaders but grade them each
 // their own way: how the light is exposed and tonemapped into colours, which
 // environment a portrait starts in. Victoria 3 sets its grading in the engine,
 // where no file shows it, so it is fitted to its portrait editor; Europa
-// Universalis 5 writes its own into gfx/portraits/jomini_environment.txt. The
-// two are kept apart, so that fitting one never moves the other.
+// Universalis 5 and Crusader Kings 3 write theirs into
+// gfx/portraits/jomini_environment.txt. Each game is kept apart, so that
+// fitting one never moves the others.
 //
-// Which game the folders are is told by their layers: Europa Universalis 5
-// splits its files into in_game, main_menu and loading_screen, and Victoria 3
-// keeps them in one.
+// Which game the folders are is told by the game package, from how they are
+// laid out.
 
 // grading is how a game grades its portraits.
 type grading struct {
-	// game names the game, for what the interface says.
-	game string
+	// game is the game graded so, for what the interface says.
+	game game.Game
 
 	// defaultEnvironment is the environment a portrait is lit by unless
 	// another is picked: the one the game's portrait editor starts in.
@@ -40,10 +41,15 @@ type grading struct {
 	mirroredHair bool
 }
 
-// gradingOf is the grading of the game the folders are.
-func gradingOf(set *folders.Set) grading {
-	if set != nil && len(set.Layers()) > 0 {
+// gradingOf is the grading of a game. A game not told apart is graded as
+// Victoria 3, as every folder was before the games were told apart.
+func gradingOf(of game.Game) grading {
+	switch of {
+	case game.EuropaUniversalis5:
 		return europaUniversalis5
+
+	case game.CrusaderKings3:
+		return crusaderKings3
 	}
 
 	return victoria3
@@ -51,7 +57,7 @@ func gradingOf(set *folders.Set) grading {
 
 // victoria3 grades as Victoria 3's portrait editor does.
 var victoria3 = grading{
-	game:               "Victoria 3",
+	game:               game.Victoria3,
 	defaultEnvironment: "environment_standard",
 	occludes:           true,
 	mirroredHair:       true,
@@ -73,9 +79,8 @@ var victoria3 = grading{
 // pictures of environment_standard it matches in brightness and colour.
 const victoria3Exposure = 0.6
 
-// europaUniversalis5 grades as Europa Universalis 5 does, by its settings:
-// a FixedExposure of exposure, and the Uncharted curve of John Hable that
-// tonemap_curve shapes, as its restorescene.shader applies them.
+// europaUniversalis5 grades as Europa Universalis 5 does, by its settings;
+// see gradeBySettings.
 //
 // Its settings ask for ambient occlusion as well, but its portraits show
 // next to none: the creases of the throat are pink in the game's pictures,
@@ -84,32 +89,11 @@ const victoria3Exposure = 0.6
 // pixel the engine compares, which it does not ship, so the portrait is
 // drawn without it rather than with a guess.
 var europaUniversalis5 = grading{
-	game:               "Europa Universalis 5",
+	game:               game.EuropaUniversalis5,
 	defaultEnvironment: "portrait_editor",
 	occludes:           false,
 	grade: func(lighting *render.Lighting, settings staged.Settings) {
-		exposure := 1.0
-		if settings.ExposureFunction == "FixedExposure" {
-			exposure = settings.Exposure.Or(1)
-		}
-
-		lighting.Exposure = float32(exposure) * europaUniversalis5Brightness
-
-		if curve, ok := settings.Tonemap.Get(); ok && settings.TonemapFunction == "Uncharted" {
-			lighting.Tonemap = &render.Tonemap{
-				ShoulderStrength: float32(curve.ShoulderStrength),
-				LinearStrength:   float32(curve.LinearStrength),
-				LinearAngle:      float32(curve.LinearAngle),
-				ToeStrength:      float32(curve.ToeStrength),
-				ToeNumerator:     float32(curve.ToeNumerator),
-				ToeDenominator:   float32(curve.ToeDenominator),
-				LinearWhite:      float32(curve.LinearWhite),
-			}
-		} else {
-			lighting.ACES = true
-		}
-
-		restore(lighting, settings)
+		gradeBySettings(lighting, settings, europaUniversalis5Brightness)
 	},
 }
 
@@ -121,7 +105,63 @@ var europaUniversalis5 = grading{
 // are that much brighter than the engine's, but each game keeps its own.
 const europaUniversalis5Brightness = 0.6
 
-// restore sets what both games do to the colours once tonemapped, as their
+// crusaderKings3 grades as Crusader Kings 3 does, by its settings, the way
+// Europa Universalis 5 is graded: its jomini_environment.txt asks for a
+// FixedExposure of 1.5 and the Uncharted curve too. It starts in
+// environment_head, which its ruler designer and most of its interface draw
+// a portrait in.
+//
+// None of the rest is fitted to Crusader Kings 3 yet, only borrowed from
+// Europa Universalis 5 until the game's own pictures are compared: the
+// brightness, the ambient occlusion it is drawn without, and the hair colour,
+// read from its palette as the palette reads rather than mirrored as Victoria
+// 3 draws it.
+var crusaderKings3 = grading{
+	game:               game.CrusaderKings3,
+	defaultEnvironment: "environment_head",
+	occludes:           false,
+	mirroredHair:       false,
+	grade: func(lighting *render.Lighting, settings staged.Settings) {
+		gradeBySettings(lighting, settings, crusaderKings3Brightness)
+	},
+}
+
+// crusaderKings3Brightness is how much less light Crusader Kings 3's engine
+// turns into colours than the renderer does. It is Europa Universalis 5's,
+// borrowed until it is fitted to the game's own pictures.
+const crusaderKings3Brightness = europaUniversalis5Brightness
+
+// gradeBySettings grades as the games that write their grading into their
+// settings do: a FixedExposure of exposure, made brightness times as bright
+// for the renderer, and the Uncharted curve of John Hable that tonemap_curve
+// shapes, as their restorescene.shader applies them. Settings that ask for
+// another curve are tonemapped by the ACES filmic curve.
+func gradeBySettings(lighting *render.Lighting, settings staged.Settings, brightness float32) {
+	exposure := 1.0
+	if settings.ExposureFunction == "FixedExposure" {
+		exposure = settings.Exposure.Or(1)
+	}
+
+	lighting.Exposure = float32(exposure) * brightness
+
+	if curve, ok := settings.Tonemap.Get(); ok && settings.TonemapFunction == "Uncharted" {
+		lighting.Tonemap = &render.Tonemap{
+			ShoulderStrength: float32(curve.ShoulderStrength),
+			LinearStrength:   float32(curve.LinearStrength),
+			LinearAngle:      float32(curve.LinearAngle),
+			ToeStrength:      float32(curve.ToeStrength),
+			ToeNumerator:     float32(curve.ToeNumerator),
+			ToeDenominator:   float32(curve.ToeDenominator),
+			LinearWhite:      float32(curve.LinearWhite),
+		}
+	} else {
+		lighting.ACES = true
+	}
+
+	restore(lighting, settings)
+}
+
+// restore sets what the games do to the colours once tonemapped, as their
 // RestoreScene does: scale their value and saturation and balance them.
 func restore(lighting *render.Lighting, settings staged.Settings) {
 	lighting.ValueScale = float32(settings.ValueScale.Or(1))
@@ -143,7 +183,8 @@ func restore(lighting *render.Lighting, settings staged.Settings) {
 // and wrapping round across it would give. Its eyes are drawn as the palette
 // reads, for the ethnicities write blue eyes at the blue side of the eye
 // palette, and nothing shows its skin to be drawn otherwise. Europa
-// Universalis 5 is not known to do the same, and is read as it is.
+// Universalis 5 is not known to do the same, and is read as it is, and so,
+// until it is compared, is Crusader Kings 3.
 func (g grading) hairColour(palette *texture.Image, across, down float64) ([4]byte, bool) {
 	if g.mirroredHair {
 		return palette.SampleFiltered(1-across, down)

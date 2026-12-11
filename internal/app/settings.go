@@ -9,13 +9,14 @@ import (
 	"github.com/AllenDang/cimgui-go/imgui"
 
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/config"
+	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/gui"
 )
 
 // How wide the settings window opens, and how narrow it can be made, in
 // unscaled units.
 const (
-	settingsWidth    = 640
+	settingsWidth    = 760
 	settingsMinWidth = 460
 )
 
@@ -109,13 +110,14 @@ func (a *App) folderTable() {
 	// the outer edges unpadded, which puts the first column flush against the
 	// edge while every other one is indented, so the padding is asked for.
 	flags := imgui.TableFlagsBordersInnerH | imgui.TableFlagsRowBg | imgui.TableFlagsPadOuterX
-	if !imgui.BeginTableV("folders", 3, flags, imgui.Vec2{}, 0) {
+	if !imgui.BeginTableV("folders", 4, flags, imgui.Vec2{}, 0) {
 		return
 	}
 	defer imgui.EndTable()
 
 	imgui.TableSetupColumnV("Name", imgui.TableColumnFlagsWidthFixed, gui.Scaled(150), 0)
 	imgui.TableSetupColumnV("Folder", imgui.TableColumnFlagsWidthStretch, 0, 0)
+	imgui.TableSetupColumnV("Game", imgui.TableColumnFlagsWidthFixed, gui.Scaled(140), 0)
 	imgui.TableSetupColumnV("", imgui.TableColumnFlagsWidthFixed, gui.Scaled(28), 0)
 	imgui.TableHeadersRow()
 
@@ -144,7 +146,18 @@ func (a *App) folderTable() {
 			a.browseFolder(index)
 		}
 
+		// The game the folder is read as, so that a folder picked one level off,
+		// or of another game, shows before it is saved.
 		imgui.TableSetColumnIndex(2)
+		imgui.AlignTextToFramePadding()
+
+		if detected := a.state.folderGame(index); detected != game.Unknown {
+			imgui.TextUnformatted(detected.String())
+		} else if entry.Path != "" {
+			imgui.TextDisabled("No game files")
+		}
+
+		imgui.TableSetColumnIndex(3)
 		if imgui.Button(gui.IconDelete) {
 			remove = index
 		}

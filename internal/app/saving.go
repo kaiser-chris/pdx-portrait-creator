@@ -18,6 +18,7 @@ import (
 	"github.com/kaiser-chris/pdx-parser-go/report"
 	"github.com/kaiser-chris/pdx-parser-go/script"
 
+	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/gui"
 )
 
@@ -539,12 +540,15 @@ func (a *App) identifierAlerted() bool {
 	return since/blinkPeriod%2 == 0
 }
 
-// characterFolderOf is the folder below a game or mod folder the game keeps
-// the DNA of its characters in: common/persistent_dna where the folders have
-// one, as Europa Universalis 5 does, and common/dna_data otherwise, as
-// Victoria 3 does.
-func characterFolderOf(set *folders.Set) string {
-	if files, _ := set.Files(genes.FolderPersistentDNA); len(files) > 0 {
+// characterFolderOf is the folder below a game or mod folder a game keeps the
+// DNA of its characters in: common/persistent_dna in Europa Universalis 5,
+// and common/dna_data in Victoria 3 and Crusader Kings 3.
+//
+// It used to be told by whether the folders had a common/persistent_dna,
+// which only Europa Universalis 5 has and always has; the game says the same
+// without reading the folder.
+func characterFolderOf(of game.Game) string {
+	if of == game.EuropaUniversalis5 {
 		return genes.FolderPersistentDNA.Path
 	}
 

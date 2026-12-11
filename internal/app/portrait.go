@@ -19,6 +19,7 @@ import (
 	"github.com/kaiser-chris/pdx-parser-go/report"
 
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/config"
+	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 )
 
 // faceJoints are the bones of the head the face moves with, which the
@@ -86,6 +87,10 @@ type portrait struct {
 	// made it, then one rebuilding of the head after another.
 	loader     *entity.Loader
 	bodySource *model.Model
+
+	// game is the game the folders are read as, which decides what differs
+	// between the games; see the game package.
+	game game.Game
 
 	// assembly is how the game puts the portrait together: which body and
 	// head each sex is drawn with, and the joints that join them.
@@ -220,6 +225,7 @@ type portraitResult struct {
 	dna        *genes.DNA
 	basis      basis
 
+	game            game.Game
 	assembly        assembly
 	loader          *entity.Loader
 	assets          *asset.Assets
@@ -314,7 +320,7 @@ func send[T any](results chan T, result T) {
 // with the parts the DNA picks, the template ethnicity's for none. It is
 // plain Go, which runs off the thread that draws.
 func readPortrait(set *folders.Set, sex genes.Sex, dna *genes.DNA, from basis) portraitResult {
-	result := portraitResult{sex: sex, basis: from}
+	result := portraitResult{sex: sex, basis: from, game: game.OfSet(set)}
 	assets := asset.Load(set)
 	loader := entity.NewLoader(set, assets)
 
@@ -359,7 +365,7 @@ func readPortrait(set *folders.Set, sex genes.Sex, dna *genes.DNA, from basis) p
 	result.diagnostics = append(result.diagnostics, diagnostics.Filter(report.SeverityWarning)...)
 
 	result.characters, diagnostics = genes.LoadDNA(set)
-	result.characterFolder = characterFolderOf(set)
+	result.characterFolder = characterFolderOf(result.game)
 	result.diagnostics = append(result.diagnostics, diagnostics.Filter(report.SeverityWarning)...)
 
 	result.accessories, diagnostics = genes.LoadAccessories(set)
@@ -547,7 +553,7 @@ func (p *portrait) poll() bool {
 		head.Weld(body, weldTolerance)
 
 		p.sex, p.loader, p.bodySource, p.parts = result.sex, result.loader, result.body, result.parts
-		p.assembly = result.assembly
+		p.game, p.assembly = result.game, result.assembly
 		p.genes, p.ethnicities, p.characters, p.accessories = result.genes, result.ethnicities, result.characters, result.accessories
 		p.characterFolder = result.characterFolder
 		p.modifiers = result.modifiers
@@ -582,7 +588,7 @@ func (p *portrait) poll() bool {
 		p.bodyParts = nil
 
 		p.animation.prepare(result.animations, result.assets, result.body, result.head)
-		p.staging.prepare(result.set, result.environments, result.cameras, result.settings)
+		p.staging.prepare(result.game, result.set, result.environments, result.cameras, result.settings)
 		p.animation.restart(p.sex)
 		p.highlight.forget()
 
