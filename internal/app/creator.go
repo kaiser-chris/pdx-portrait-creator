@@ -683,7 +683,7 @@ func (a *App) accessoryRow(accessory *accessoryGene, changed, searching bool) {
 	}
 
 	if picked, ok := a.templateCombo(names, accessory.template); ok {
-		accessory.template = picked
+		accessory.template, accessory.absent = picked, false
 		c.partsChanged = true
 	}
 
@@ -695,6 +695,7 @@ func (a *App) accessoryRow(accessory *accessoryGene, changed, searching bool) {
 	imgui.SetNextItemWidth(sliderWidth())
 
 	if imgui.SliderIntV("##value", &accessory.value, 0, maxGeneValue, strings.ReplaceAll(label, "%", "%%"), imgui.SliderFlagsAlwaysClamp) {
+		accessory.absent = false
 		c.partsChanged = true
 	}
 

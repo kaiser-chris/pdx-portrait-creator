@@ -83,7 +83,7 @@ func accessoryParts(all *genes.Genes, accessories database.Table[genes.Accessory
 		}
 	}
 
-	for key, gene := range all.AccessoryGenes.All() {
+	for key, gene := range dnaAccessoryGenes(all) {
 		if added, ok := dressed.Accessory(key); ok {
 			pick(key, gene, added.Template, added.Strength, added.Accessory)
 
@@ -94,10 +94,16 @@ func accessoryParts(all *genes.Genes, accessories database.Table[genes.Accessory
 			continue
 		}
 
-		allele, _ := dominant(dressed.DNA, key)
+		// A special gene the DNA does not give draws nothing, as the game
+		// draws no hair for a Crusader Kings 3 character whose DNA has none.
+		allele, given := dominant(dressed.DNA, key)
+		if !given && !all.AccessoryGenes.Has(key) {
+			continue
+		}
+
 		pick(key, gene, allele.Template, allele.Strength(), "")
 	}
-
+	// The genes the modifiers add that no DNA gives, such as the clothes,
 	// The genes the modifiers add that no DNA gives, such as the clothes,
 	// each once, as its last addition has it.
 	var added []string

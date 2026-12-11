@@ -1,6 +1,7 @@
 package app
 
 import (
+	"iter"
 	"slices"
 	"strings"
 	"unicode"
@@ -338,8 +339,45 @@ func hiddenPart(gene *genes.AccessoryGene) bool {
 // game draws its own and ignores the DNA's, so the panel does not list them
 // and the portrait is drawn without them. A DNA saved keeps them as they
 // were.
+//
+// Hair and beards are not clothes, though Crusader Kings 3 makes special
+// genes of them: a DNA gives them, the ruler designer saves the ones picked
+// in it, and the portrait modifiers of the game only change them.
 func clothing(all *genes.Genes, key string) bool {
-	return all.SpecialAccessoryGenes.Has(key)
+	gene, ok := all.SpecialAccessoryGenes.Get(key)
+
+	return ok && !bodily(gene)
+}
+
+// bodilyGroups are the groups of special accessory genes that are part of a
+// character rather than what it wears: Crusader Kings 3's hairstyles and
+// beards. Victoria 3 and Europa Universalis 5 make ordinary genes of their
+// hair and put no special gene in a group.
+var bodilyGroups = []string{"hair", "beard"}
+
+// bodily reports whether an accessory gene is part of a character.
+func bodily(gene *genes.AccessoryGene) bool {
+	return slices.Contains(bodilyGroups, gene.Group)
+}
+
+// dnaAccessoryGenes are the accessory genes a DNA shapes a character with,
+// by their keys: the ordinary ones, then the special ones that are part of a
+// character, such as Crusader Kings 3's hair, where no ordinary gene has
+// their key.
+func dnaAccessoryGenes(all *genes.Genes) iter.Seq2[string, *genes.AccessoryGene] {
+	return func(yield func(string, *genes.AccessoryGene) bool) {
+		for key, gene := range all.AccessoryGenes.All() {
+			if !yield(key, gene) {
+				return
+			}
+		}
+
+		for key, gene := range all.SpecialAccessoryGenes.All() {
+			if bodily(gene) && !all.AccessoryGenes.Has(key) && !yield(key, gene) {
+				return
+			}
+		}
+	}
 }
 
 // catalogue finds the category and the name of every gene the catalogue
@@ -401,4 +439,15 @@ func friendly(key string) string {
 	}
 
 	return strings.Join(words, " ")
+}
+
+// dnaGives reports whether an accessory gene is one dnaAccessoryGenes lists.
+func dnaGives(all *genes.Genes, key string) bool {
+	if all.AccessoryGenes.Has(key) {
+		return true
+	}
+
+	gene, ok := all.SpecialAccessoryGenes.Get(key)
+
+	return ok && bodily(gene)
 }

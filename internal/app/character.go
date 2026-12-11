@@ -99,6 +99,12 @@ type accessoryGene struct {
 	// hidden is set for the parts of the head the panel does not list,
 	// and for the clothes the game dresses a character in itself.
 	hidden bool
+
+	// absent is set for a special gene the DNA does not give, such as
+	// Crusader Kings 3's hair for a character whose DNA has none: the game
+	// draws nothing for it, where an ordinary gene left out is drawn at its
+	// first template, so it draws nothing and is not saved until it is set.
+	absent bool
 }
 
 // colourGene is one colour gene: the place in its palette a DNA gives it.
@@ -131,7 +137,7 @@ func newCharacter(all *genes.Genes, sex genes.Sex, dna *genes.DNA, drawable []st
 		c.morphs = append(c.morphs, morphGene{gene: gene, value: neutralValue, category: category, name: name})
 	}
 
-	for _, gene := range all.AccessoryGenes.All() {
+	for _, gene := range dnaAccessoryGenes(all) {
 		if len(gene.Templates) == 0 {
 			continue
 		}
@@ -183,8 +189,14 @@ func (c *character) reset(dna *genes.DNA) {
 	for index := range c.accessories {
 		accessory := &c.accessories[index]
 		accessory.template, accessory.value = 0, 0
+		accessory.absent = false
 
-		if allele, ok := dominant(dna, accessory.gene.Key); ok {
+		allele, given := dominant(dna, accessory.gene.Key)
+		if !given && !c.all.AccessoryGenes.Has(accessory.gene.Key) {
+			accessory.absent = true
+		}
+
+		if given {
 			if position := slices.IndexFunc(accessory.templates, func(t genes.AccessoryTemplate) bool { return t.Name == allele.Template }); position >= 0 {
 				accessory.template, accessory.value = position, int32(allele.Value)
 			}
@@ -237,6 +249,10 @@ func (c *character) dna() *genes.DNA {
 	}
 
 	for _, accessory := range c.accessories {
+		if accessory.absent {
+			continue
+		}
+
 		add(accessory.gene.Key, genes.Allele{Template: accessory.templates[accessory.template].Name, Value: int(accessory.value)})
 	}
 
@@ -357,6 +373,10 @@ func (c *character) drawnMorphs() []drawnMorph {
 // picked is the accessory an accessory gene picks as it is set, and false
 // where it picks none.
 func (c *character) picked(accessory *accessoryGene) (string, bool) {
+	if accessory.absent {
+		return "", false
+	}
+
 	choice, ok := accessory.templates[accessory.template].For(c.sex).Pick(float64(accessory.value) / maxGeneValue)
 	if !ok {
 		return "", false
@@ -556,6 +576,7 @@ func (c *character) resetGene(key string) {
 	for index := range c.accessories {
 		if c.accessories[index].gene.Key == key {
 			c.accessories[index].template, c.accessories[index].value = basis.accessories[index].template, basis.accessories[index].value
+			c.accessories[index].absent = basis.accessories[index].absent
 			c.partsChanged = true
 		}
 	}

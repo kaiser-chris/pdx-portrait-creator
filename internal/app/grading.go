@@ -111,11 +111,15 @@ const europaUniversalis5Brightness = 0.6
 // environment_head, which its ruler designer and most of its interface draw a
 // portrait in.
 //
-// None of the rest is fitted to Crusader Kings 3 yet, only borrowed from
-// Europa Universalis 5 until the game's own pictures are compared: the
-// brightness, the ambient occlusion it is drawn without, and the hair colour,
-// read from its palette as the palette reads rather than mirrored as Victoria
-// 3 draws it.
+// Its skin is lit as its own portrait.shader lights it: the lights shine
+// through skin and teeth, and nothing glows of its own hue, as the fake
+// subsurface scattering of the other games has their skin do, which in its
+// dark environments, such as the blue of environment_event_alley, drew the
+// skin red where the game draws it grey and blue.
+//
+// The ambient occlusion it is drawn without and the hair colour, read from its
+// palette as the palette reads rather than mirrored as Victoria 3 draws it,
+// are borrowed from Europa Universalis 5 and not yet compared with the game.
 var crusaderKings3Grading = grading{
 	game:               game.CrusaderKings3,
 	defaultEnvironment: "environment_head",
@@ -123,13 +127,16 @@ var crusaderKings3Grading = grading{
 	mirroredHair:       false,
 	grade: func(lighting *render.Lighting, settings staged.Settings) {
 		gradeBySettings(lighting, settings, crusaderKings3Brightness)
+		lighting.Translucency = true
 	},
 }
 
-// crusaderKings3Brightness is how much less light Crusader Kings 3's engine
-// turns into colours than the renderer does. It is Europa Universalis 5's,
-// borrowed until it is fitted to the game's own pictures.
-const crusaderKings3Brightness = europaUniversalis5Brightness
+// crusaderKings3Brightness is how much more light Crusader Kings 3's engine
+// turns into colours than the renderer does from the same lights and the same
+// exposure. It is fitted by eye to the game's portrait editor, whose pictures
+// of Queen Ingebjorg, 102505_queen_ingebjorg, in environment_standard and the
+// event environments the renderer's match in brightness at this.
+const crusaderKings3Brightness = 2.0
 
 // gradeBySettings grades as the games that write their grading into their
 // settings do: a FixedExposure of exposure, made brightness times as bright
