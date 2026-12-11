@@ -55,28 +55,32 @@ func accessoryParts(all *genes.Genes, accessories database.Table[genes.Accessory
 			template = chosen
 		}
 
-		name := named
-		if name == "" {
+		// A weight of a template can name several accessories, which are drawn
+		// together, as Crusader Kings 3 draws a hood with a coat.
+		names := []string{named}
+		if named == "" {
 			choice, ok := template.For(sex).Pick(strength)
 			if !ok {
 				return
 			}
 
-			name = choice.Accessory
+			names = choice.Accessories()
 		}
 
-		if name == emptyAccessory {
-			return
+		for _, name := range names {
+			if name == emptyAccessory {
+				continue
+			}
+
+			accessory, ok := accessories.Get(name)
+			if !ok {
+				diagnostics = append(diagnostics, report.Diagnostic{Severity: report.SeverityWarning, Subject: "gene " + key, Message: fmt.Sprintf("there is no portrait accessory %s; drawn without it", name)})
+
+				continue
+			}
+
+			picked = append(picked, pickedAccessory{gene: key, template: template, accessory: accessory})
 		}
-
-		accessory, ok := accessories.Get(name)
-		if !ok {
-			diagnostics = append(diagnostics, report.Diagnostic{Severity: report.SeverityWarning, Subject: "gene " + key, Message: fmt.Sprintf("there is no portrait accessory %s; drawn without it", name)})
-
-			return
-		}
-
-		picked = append(picked, pickedAccessory{gene: key, template: template, accessory: accessory})
 	}
 
 	for key, gene := range all.AccessoryGenes.All() {

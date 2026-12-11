@@ -840,7 +840,7 @@ func (a *App) accessoryField(group, element string, index int, change *genes.Gen
 	field("accessory")
 
 	if choice, ok := accessoryCombo("##accessory", current, picks); ok {
-		change.Value = database.Some(choice.At(0.5))
+		change.Value, change.ValueScript = database.Some(choice.At(0.5)), database.Opt[database.Span]{}
 
 		return true
 	}
@@ -912,10 +912,31 @@ const fieldLabelWidth = 90
 // strengthFields edit the strength of a change: one value, or a range the
 // game picks one from by chance. They report whether it changed.
 func strengthFields(change *genes.GeneModifier, field func(string)) bool {
+	changed := strengthOf(change, field)
+
+	// A value set here takes the place of a script value the file wrote,
+	// which would otherwise be written back beside it.
+	if changed {
+		change.ValueScript = database.Opt[database.Span]{}
+	}
+
+	return changed
+}
+
+// strengthOf draws the fields of strengthFields, and reports whether they
+// changed the strength.
+func strengthOf(change *genes.GeneModifier, field func(string)) bool {
 	changed := false
 	ranged := change.Range.Set
 
 	field("strength")
+
+	// Crusader Kings 3 writes some values as script, which the game works out
+	// for the character it draws. It is kept as written unless a value is set.
+	if change.ValueScript.Set {
+		imgui.TextDisabled("script value, kept as written")
+		imgui.SetCursorPosX(gui.Scaled(fieldLabelWidth))
+	}
 
 	if toggle("value", !ranged) && ranged {
 		change.Value, change.Range = database.Some(change.Strength()), database.Opt[genes.Range]{}

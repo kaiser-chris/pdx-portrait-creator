@@ -127,7 +127,7 @@ func (s *staging) lighting(p *portrait) *render.Lighting {
 	}
 
 	for _, light := range environment.Lights {
-		position := mirrored(light.Position.Cartesian())
+		position := add(p.node(light.PositionNode), mirrored(light.Position.Cartesian()))
 		target := add(p.node(light.LookAtNode), mirrored(light.LookAt))
 
 		kind := render.LightSpot
@@ -274,10 +274,18 @@ func (s *staging) look(p *portrait) bool {
 	return true
 }
 
-// node is where a bone of the portrait is now, in the coordinates the models
+// node is where the bone a place is measured from is now, in the coordinates
+// the models are drawn in: the bone named for the portrait group of the
+// game, which only Crusader Kings 3 names by group, of the body, or failing
+// that of the head; the game's origin for none, or one neither has.
+func (p *portrait) node(node staged.Node) [3]float32 {
+	return p.bone(node.For(p.assembly.group))
+}
+
+// bone is where a bone of the portrait is now, in the coordinates the models
 // are drawn in: of the body, or failing that of the head; the game's origin
 // for none, or one neither has.
-func (p *portrait) node(name string) [3]float32 {
+func (p *portrait) bone(name string) [3]float32 {
 	if name == "" {
 		return [3]float32{}
 	}

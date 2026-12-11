@@ -83,34 +83,36 @@ func propsOf(modifiers database.Table[genes.ModifierGroup], all *genes.Genes, ac
 				continue
 			}
 
-			name, ok := propAccessory(all, change, sex)
+			names, ok := propAccessories(all, change, sex)
 			if !ok {
 				problem(subject, "accessory gene %s has no template %s", change.Gene, change.Template)
 
 				continue
 			}
 
-			if name == "" || name == emptyAccessory {
-				continue
-			}
+			for _, name := range names {
+				if name == "" || name == emptyAccessory {
+					continue
+				}
 
-			accessory, ok := accessories.Get(name)
-			if !ok {
-				problem(subject, "there is no portrait accessory %s", name)
+				accessory, ok := accessories.Get(name)
+				if !ok {
+					problem(subject, "there is no portrait accessory %s", name)
 
-				continue
-			}
+					continue
+				}
 
-			chosen, ok := accessory.Choose(nil)
-			switch {
-			case !ok || chosen.Entity == "":
-				continue
-			case chosen.Node != "":
-				played.hung = append(played.hung, propSpec{entity: chosen.Entity, joint: chosen.Node})
-			case chosen.SharedPoseEntity == headPose:
-				played.head = append(played.head, chosen.Entity)
-			default:
-				problem(subject, "%s is posed with the %s, which only the head's parts are", chosen.Entity, chosen.SharedPoseEntity)
+				chosen, ok := accessory.Choose(nil)
+				switch {
+				case !ok || chosen.Entity == "":
+					continue
+				case chosen.Node != "":
+					played.hung = append(played.hung, propSpec{entity: chosen.Entity, joint: chosen.Node})
+				case chosen.SharedPoseEntity == headPose:
+					played.head = append(played.head, chosen.Entity)
+				default:
+					problem(subject, "%s is posed with the %s, which only the head's parts are", chosen.Entity, chosen.SharedPoseEntity)
+				}
 			}
 		}
 	}
@@ -118,30 +120,30 @@ func propsOf(modifiers database.Table[genes.ModifierGroup], all *genes.Genes, ac
 	return played, diagnostics
 }
 
-// propAccessory is the portrait accessory a modifier of an accessory gene
-// draws for a sex: the one it names, or the one its template picks at its
-// strength.
-func propAccessory(all *genes.Genes, change genes.GeneModifier, sex genes.Sex) (string, bool) {
+// propAccessories are the portrait accessories a modifier of an accessory
+// gene draws for a sex: the one it names, or those its template picks at its
+// strength, which can be several drawn together.
+func propAccessories(all *genes.Genes, change genes.GeneModifier, sex genes.Sex) ([]string, bool) {
 	if change.Accessory != "" {
-		return change.Accessory, true
+		return []string{change.Accessory}, true
 	}
 
 	gene, ok := all.AccessoryGene(change.Gene)
 	if !ok {
-		return "", false
+		return nil, false
 	}
 
 	template, ok := gene.Template(change.Template)
 	if !ok {
-		return "", false
+		return nil, false
 	}
 
 	choice, ok := template.For(sex).Pick(change.Strength())
 	if !ok {
-		return "", true
+		return nil, true
 	}
 
-	return choice.Accessory, true
+	return choice.Accessories(), true
 }
 
 // wantProps works out the props of what the portrait plays, when that has

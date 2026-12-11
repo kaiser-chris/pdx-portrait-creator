@@ -46,17 +46,17 @@ type grading struct {
 func gradingOf(of game.Game) grading {
 	switch of {
 	case game.EuropaUniversalis5:
-		return europaUniversalis5
+		return europaUniversalis5Grading
 
 	case game.CrusaderKings3:
-		return crusaderKings3
+		return crusaderKings3Grading
 	}
 
-	return victoria3
+	return victoria3Grading
 }
 
-// victoria3 grades as Victoria 3's portrait editor does.
-var victoria3 = grading{
+// victoria3Grading grades as Victoria 3's portrait editor does.
+var victoria3Grading = grading{
 	game:               game.Victoria3,
 	defaultEnvironment: "environment_standard",
 	occludes:           true,
@@ -79,8 +79,8 @@ var victoria3 = grading{
 // pictures of environment_standard it matches in brightness and colour.
 const victoria3Exposure = 0.6
 
-// europaUniversalis5 grades as Europa Universalis 5 does, by its settings;
-// see gradeBySettings.
+// europaUniversalis5Grading grades as Europa Universalis 5 does, by its
+// settings; see gradeBySettings.
 //
 // Its settings ask for ambient occlusion as well, but its portraits show
 // next to none: the creases of the throat are pink in the game's pictures,
@@ -88,7 +88,7 @@ const victoria3Exposure = 0.6
 // draws them grey. How strongly it occludes rests on the points around a
 // pixel the engine compares, which it does not ship, so the portrait is
 // drawn without it rather than with a guess.
-var europaUniversalis5 = grading{
+var europaUniversalis5Grading = grading{
 	game:               game.EuropaUniversalis5,
 	defaultEnvironment: "portrait_editor",
 	occludes:           false,
@@ -105,18 +105,18 @@ var europaUniversalis5 = grading{
 // are that much brighter than the engine's, but each game keeps its own.
 const europaUniversalis5Brightness = 0.6
 
-// crusaderKings3 grades as Crusader Kings 3 does, by its settings, the way
-// Europa Universalis 5 is graded: its jomini_environment.txt asks for a
+// crusaderKings3Grading grades as Crusader Kings 3 does, by its settings, the
+// way Europa Universalis 5 is graded: its jomini_environment.txt asks for a
 // FixedExposure of 1.5 and the Uncharted curve too. It starts in
-// environment_head, which its ruler designer and most of its interface draw
-// a portrait in.
+// environment_head, which its ruler designer and most of its interface draw a
+// portrait in.
 //
 // None of the rest is fitted to Crusader Kings 3 yet, only borrowed from
 // Europa Universalis 5 until the game's own pictures are compared: the
 // brightness, the ambient occlusion it is drawn without, and the hair colour,
 // read from its palette as the palette reads rather than mirrored as Victoria
 // 3 draws it.
-var crusaderKings3 = grading{
+var crusaderKings3Grading = grading{
 	game:               game.CrusaderKings3,
 	defaultEnvironment: "environment_head",
 	occludes:           false,

@@ -325,7 +325,7 @@ func readPortrait(set *folders.Set, sex genes.Sex, dna *genes.DNA, from basis) p
 	loader := entity.NewLoader(set, assets)
 
 	// How the game puts a portrait together decides which body is read.
-	built, diagnostics := loadAssembly(set)
+	built, diagnostics := loadAssembly(result.game, set)
 	result.assembly = built
 	result.diagnostics = append(result.diagnostics, diagnostics...)
 
