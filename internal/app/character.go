@@ -272,8 +272,13 @@ func (c *character) attributesWith(keys []string, value int32) map[string]float6
 			strength = value
 		}
 
+		// The tags of the parts drawn are known undressed as well, and a
+		// setting that requires a tag the portrait does not have is not made:
+		// Crusader Kings 3's hair type flattens the hair under a hat, a
+		// helmet or a hood only where one of them is worn, which made every
+		// setting would squash a bare head.
 		template := &morph.gene.Templates[morph.template]
-		c.all.SetAttributes(template.For(c.sex), float64(strength)/maxGeneValue, c.at(), attributes)
+		c.all.SetAttributesTagged(template.For(c.sex), float64(strength)/maxGeneValue, c.at(), c.tags, attributes)
 	}
 
 	return attributes

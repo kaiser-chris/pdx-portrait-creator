@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -274,6 +275,25 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 
 	if drawn < int(width*height)/20 {
 		t.Errorf("%d of %d pixels of the picture drawn", drawn, width*height)
+	}
+
+	// The head stays seated on the body once its genes have shaped it: the
+	// joint it is attached by is where the body's is. Crusader Kings 3's
+	// additive animations, measured from where the mesh rests rather than
+	// from their own clips, once lifted it thousands of units above the
+	// body, stretching the neck into a pole.
+	for range 30 {
+		application.Step()
+	}
+
+	if links := application.portrait.assembly.links(); len(links) > 0 {
+		_, body, bodyOK := application.portrait.body.JointPosition(links[0].Parent)
+		_, head, headOK := application.portrait.head.JointPosition(links[0].Child)
+
+		distance := math.Sqrt(float64((body[0]-head[0])*(body[0]-head[0]) + (body[1]-head[1])*(body[1]-head[1]) + (body[2]-head[2])*(body[2]-head[2])))
+		if !bodyOK || !headOK || distance > 5 {
+			t.Errorf("the head's %s is at %v, %.1f from the body's %s at %v, want it seated there", links[0].Child, head, distance, links[0].Parent, body)
+		}
 	}
 
 	// The eyes, the eyelashes and the teeth were found and drawn with the
