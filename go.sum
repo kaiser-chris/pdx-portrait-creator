@@ -16,10 +16,10 @@ github.com/jupiterrider/ffi v0.8.0 h1:IH6lto8OZaRIulQYObtZibII4tq71hXT6Z+KLBcxCc
 github.com/jupiterrider/ffi v0.8.0/go.mod h1:9dauhpOfNqrqk28fxuu0kkdeFtT9Qr4vbfigiuIXN7c=
 github.com/kaiser-chris/dds-go v1.0.0 h1:M9cP+0lnm7LsFct14p6+LXLPW6IZhvubo+ON+WjV8CM=
 github.com/kaiser-chris/dds-go v1.0.0/go.mod h1:gA7/L4ZdgEAfObsV5Ynizzgr/eIZiLknOYDOICfDqaQ=
-github.com/kaiser-chris/pdx-asset-go v0.7.1 h1:q0OupENKm5g1qPips6UvdYPx87Hve5flLsTuBSi6D9c=
-github.com/kaiser-chris/pdx-asset-go v0.7.1/go.mod h1:xrg5kExqDSvhQUAfxHs51sgQitrCkze8cWf6LbhLJRY=
-github.com/kaiser-chris/pdx-parser-go v0.11.0 h1:Jp5whn/00XK+YNZ2PKqqFo5G3Xox/YLvantbJKMu+ZY=
-github.com/kaiser-chris/pdx-parser-go v0.11.0/go.mod h1:Lv0yJnWl+It4wmcRxp7UwEtbBlnHKgGdFu9OzMK1GsQ=
+github.com/kaiser-chris/pdx-asset-go v0.8.0 h1:xEQmcVYeMXQkamXKSPFFF3+k9mnti9CoC4N43L5u+cw=
+github.com/kaiser-chris/pdx-asset-go v0.8.0/go.mod h1:xrg5kExqDSvhQUAfxHs51sgQitrCkze8cWf6LbhLJRY=
+github.com/kaiser-chris/pdx-parser-go v0.12.0 h1:O/v2dRr13MCVeYGT2qUR7JhVRgsPabQeDhH0TlD8X7I=
+github.com/kaiser-chris/pdx-parser-go v0.12.0/go.mod h1:Lv0yJnWl+It4wmcRxp7UwEtbBlnHKgGdFu9OzMK1GsQ=
 github.com/ncruces/zenity v0.10.15 h1:UaHekkxwt7QjoZmMWtzhqSEtQT97/Cux6FDBWwfyuqk=
 github.com/ncruces/zenity v0.10.15/go.mod h1:45d81tt+vF/UjBjlWE/vvE0oD0hWuHUQld4vPbA4VxE=
 github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
