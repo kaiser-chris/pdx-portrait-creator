@@ -133,10 +133,12 @@ var crusaderKings3Grading = grading{
 
 // crusaderKings3Brightness is how much more light Crusader Kings 3's engine
 // turns into colours than the renderer does from the same lights and the same
-// exposure. It is fitted by eye to the game's portrait editor, whose pictures
-// of Queen Ingebjorg, 102505_queen_ingebjorg, in environment_standard and the
-// event environments the renderer's match in brightness at this.
-const crusaderKings3Brightness = 2.0
+// exposure: none, as far as the game's portrait editor shows. Its pictures of
+// a woman from scratch, of skin_color 0 0 and 63 82, in environment_body and
+// environment_dog_kennels match the renderer's at the exposure its settings
+// give. At twice it, which pictures of Queen Ingebjorg seemed to ask for,
+// the skin was drawn pale and the eyebrows dark against it.
+const crusaderKings3Brightness = 1.0
 
 // gradeBySettings grades as the games that write their grading into their
 // settings do: a FixedExposure of exposure, made brightness times as bright
