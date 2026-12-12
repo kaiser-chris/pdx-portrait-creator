@@ -33,9 +33,11 @@ const defaultAnimation = "idle"
 
 // animating is what a portrait plays.
 type animating struct {
-	// sets are the animation sets of the folders, and states the states of
-	// the body's and the head's entities.
+	// sets are the animation sets of the folders, packs the packs of
+	// portrait modifiers they name, and states the states of the body's and
+	// the head's entities.
 	sets                   database.Table[genes.AnimationSet]
+	packs                  database.Table[genes.ModifierPack]
 	bodyStates, headStates []asset.State
 
 	// bodyFiles and headFiles are the files of the animations of the body
@@ -66,11 +68,12 @@ type animationRead struct {
 	err     error
 }
 
-// prepare takes what a load read: the animation sets, and the states and the
-// animations of the body's and the head's entities. A set picked before
-// stays picked where the folders still have it.
-func (a *animating) prepare(sets database.Table[genes.AnimationSet], assets *asset.Assets, body, head *model.Model) {
-	a.sets = sets
+// prepare takes what a load read: the animation sets and the packs of
+// portrait modifiers they name, and the states and the animations of the
+// body's and the head's entities. A set picked before stays picked where the
+// folders still have it.
+func (a *animating) prepare(sets database.Table[genes.AnimationSet], packs database.Table[genes.ModifierPack], assets *asset.Assets, body, head *model.Model) {
+	a.sets, a.packs = sets, packs
 	a.bodyStates, a.bodyFiles = statesOf(assets, body)
 	a.headStates, a.headFiles = statesOf(assets, head)
 
@@ -159,10 +162,14 @@ func (a *animating) restart(sex genes.Sex) {
 	a.head = states.New(a.headStates, pair.Head, a.seed+1)
 }
 
-// modifiers are the portrait modifiers of the variant played for a sex, which
-// give it its props; the default of a set and none give it none.
+// modifiers are the portrait modifiers of what is played for a sex, which
+// give it its props, as the engine's _animations.info has them: the default
+// of a set is dressed by what is written beside it, and so is a variant that
+// writes no dressing of its own, as Crusader Kings 3's council sets dress
+// theirs; a variant that writes its own takes only that, and that beside the
+// default too where the set says force = yes. Playing nothing gives none.
 func (a *animating) modifiers(sex genes.Sex) []genes.ModifierChoice {
-	if a.none || a.variant == "" {
+	if a.none {
 		return nil
 	}
 
@@ -171,13 +178,73 @@ func (a *animating) modifiers(sex genes.Sex) []genes.ModifierChoice {
 		return nil
 	}
 
-	for _, variant := range set.For(sex).Variants {
-		if variant.Name == a.variant {
-			return variant.Modifiers
+	animations := set.For(sex)
+	if a.variant == "" {
+		return a.dressed(animations.Dressing)
+	}
+
+	for _, variant := range animations.Variants {
+		if variant.Name != a.variant {
+			continue
+		}
+
+		switch {
+		case animations.Force:
+			return append(a.dressed(variant.Dressing), a.dressed(animations.Dressing)...)
+		case undressed(variant.Dressing):
+			return a.dressed(animations.Dressing)
+		default:
+			return a.dressed(variant.Dressing)
 		}
 	}
 
 	return nil
+}
+
+// undressed says a dressing names no portrait modifier, pack or set.
+func undressed(dressing genes.Dressing) bool {
+	return len(dressing.Modifiers) == 0 && len(dressing.Packs) == 0 && len(dressing.Sets) == 0
+}
+
+// dressed are the portrait modifiers a dressing gives: of its own blocks of
+// them and those of the packs it names, in that order, the game takes the
+// first whose trigger holds, and of each of its sets the same, apart. A
+// trigger is a condition on the character drawn, which the creator does not
+// decide, so the block taken is the first without one, which holds for every
+// character: Crusader Kings 3 ends its packs in one, the prop a character
+// holds where none of the cultures or artifacts before it apply. Where every
+// block has a trigger, the first is taken. A pack that is not there gives
+// nothing.
+func (a *animating) dressed(dressing genes.Dressing) []genes.ModifierChoice {
+	blocks := dressing.Blocks()
+
+	for _, name := range dressing.Packs {
+		if pack, ok := a.packs.Get(name); ok {
+			blocks = append(blocks, pack.Blocks()...)
+		}
+	}
+
+	var choices []genes.ModifierChoice
+
+	if len(blocks) > 0 {
+		taken := blocks[0]
+
+		for _, block := range blocks {
+			if !block[0].Triggered {
+				taken = block
+
+				break
+			}
+		}
+
+		choices = append(choices, taken...)
+	}
+
+	for _, set := range dressing.Sets {
+		choices = append(choices, a.dressed(set)...)
+	}
+
+	return choices
 }
 
 // key tells apart what is played for a sex, for knowing when it changed.

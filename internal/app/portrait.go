@@ -231,6 +231,7 @@ type portraitResult struct {
 	loader          *entity.Loader
 	assets          *asset.Assets
 	animations      database.Table[genes.AnimationSet]
+	packs           database.Table[genes.ModifierPack]
 	set             *folders.Set
 	environments    database.Table[staged.Environment]
 	cameras         database.Table[staged.PortraitCamera]
@@ -342,6 +343,9 @@ func readPortrait(set *folders.Set, sex genes.Sex, dna *genes.DNA, from basis) p
 	result.assets = assets
 
 	result.animations, diagnostics = genes.LoadAnimations(set)
+	result.diagnostics = append(result.diagnostics, diagnostics.Filter(report.SeverityWarning)...)
+
+	result.packs, diagnostics = genes.LoadModifierPacks(set)
 	result.diagnostics = append(result.diagnostics, diagnostics.Filter(report.SeverityWarning)...)
 
 	// How the game stages a portrait: the environments that light it, the
@@ -588,7 +592,7 @@ func (p *portrait) poll() bool {
 		p.character.partsChanged = p.character.looks.dressing()
 		p.bodyParts = nil
 
-		p.animation.prepare(result.animations, result.assets, result.body, result.head)
+		p.animation.prepare(result.animations, result.packs, result.assets, result.body, result.head)
 		p.staging.prepare(result.game, result.set, result.environments, result.cameras, result.settings)
 		p.animation.restart(p.sex)
 		p.highlight.forget()

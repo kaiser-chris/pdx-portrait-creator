@@ -915,13 +915,18 @@ var animationProps = map[game.Game][]struct{ variant, entity, joint string }{
 	},
 	game.CrusaderKings3: {
 		{"imprisoned_house_arrest", "shackles_arrest_01_entity", "bn_r_prop"},
+		// Crusader Kings 3 gives this sword from the pack one_handed_sword,
+		// the last block of it, which every character can hold.
+		{"character_robert", "portrait_prop_western_sword_02_entity", "bn_r_prop"},
 	},
 }
 
 // An animation variant that holds a prop has it hung from its joint, such as
 // a sabre from the hand and a pipe from the lips, and the default of the set
 // lets go of it again. Where the game has a props gene, as Victoria 3 does, a
-// prop it picks is held beside the animation's.
+// prop it picks is held beside the animation's. Where a set is dressed beside
+// its default, as Crusader Kings 3's chancellor is, the default holds that, and
+// so does a variant that is not dressed itself.
 func TestAnimationProps(t *testing.T) {
 	folder := os.Getenv("PDX_GAME_DIR")
 	if folder == "" {
@@ -982,6 +987,22 @@ func TestAnimationProps(t *testing.T) {
 
 	if len(p.props) != 0 || len(p.models()) != 2 {
 		t.Errorf("the default of idle holds %d props", len(p.props))
+	}
+
+	if p.game == game.CrusaderKings3 {
+		for _, variant := range []string{"", "idle"} {
+			playing.chosen, playing.variant = "chancellor", variant
+			playing.restart(p.sex)
+			settle()
+
+			if len(p.props) != 1 || p.props[0].entity != "portrait_prop_western_scroll_01_entity" {
+				t.Errorf("chancellor %q holds %+v, want the scroll written beside its default", variant, p.props)
+			}
+		}
+
+		playing.chosen, playing.variant = "idle", ""
+		playing.restart(p.sex)
+		settle()
 	}
 
 	// The props gene is listed, and a cane picked in it is held from the
