@@ -35,10 +35,6 @@ const (
 type workspaceState struct {
 	groupSearch, elementSearch string
 
-	// listSearch is the search of the list open in the Element window, which
-	// they share, as only one is open at a time.
-	listSearch string
-
 	showWeight bool
 
 	// The dialogs of the project and their forms; see projectdialogs.go and
@@ -691,7 +687,7 @@ func (a *App) geneChange(group, element string, index int, change *genes.GeneMod
 
 	field("mode")
 
-	if picked, ok := pickOne("##mode", change.Mode, "none", geneModes[change.Kind]); ok {
+	if picked, ok := a.searchCombo("##mode", change.Mode, "none", geneModes[change.Kind]); ok {
 		change.Mode, changed = picked, true
 	}
 
@@ -1039,64 +1035,28 @@ func (a *App) templateNames(kind, key string) []string {
 }
 
 // searchCombo is a list of keys to pick one of with a search above it, or
-// none where none is named, which it shows as that name. It reports the key
-// picked, empty for none, when one is.
+// none where none is named, which it shows first as that name. It reports
+// the key picked, empty for none, when one is. A current key the list does
+// not hold is shown as it is, and none of the list picked.
 func (a *App) searchCombo(id, current, none string, keys []string) (string, bool) {
-	shown := current
-	if shown == "" {
-		shown = none
+	labels := keys
+	if none != "" {
+		labels = append([]string{none}, keys...)
 	}
 
-	if !imgui.BeginComboV(id, shown, imgui.ComboFlagsHeightLarge) {
-		return "", false
-	}
-	defer imgui.EndCombo()
+	at := slices.Index(labels, current)
 
-	ws := &a.state.workspace
-
-	if imgui.IsWindowAppearing() {
-		ws.listSearch = ""
-		imgui.SetKeyboardFocusHere()
+	preview := current
+	if current == "" && none != "" {
+		at, preview = 0, none
 	}
 
-	imgui.SetNextItemWidth(-1)
-	entered := imgui.InputTextWithHint("##search", gui.Iconed(gui.IconSearch, "Search"), &ws.listSearch, imgui.InputTextFlagsEnterReturnsTrue, nil)
-
-	found := matching(keys, ws.listSearch)
-
-	if entered && len(found) > 0 {
-		imgui.CloseCurrentPopup()
-
-		return keys[found[0]], true
+	picked, ok := a.searchList(id, preview, labels, nil, at)
+	if !ok || (none != "" && picked == 0) {
+		return "", ok
 	}
 
-	picked, ok := "", false
-
-	if none != "" && imgui.SelectableBoolV(none+"##none", current == "", 0, imgui.Vec2{}) && current != "" {
-		picked, ok = "", true
-	}
-
-	rows := min(max(len(found), 1), templateRows)
-	appearing := imgui.IsWindowAppearing()
-
-	imgui.BeginChildStrV("##keys", imgui.Vec2{Y: float32(rows) * imgui.TextLineHeightWithSpacing()}, 0, 0)
-
-	for _, position := range found {
-		key := keys[position]
-
-		if imgui.SelectableBoolV(key, key == current, 0, imgui.Vec2{}) && key != current {
-			picked, ok = key, true
-			imgui.CloseCurrentPopup()
-		}
-
-		if key == current && appearing {
-			imgui.SetScrollHereY()
-		}
-	}
-
-	imgui.EndChild()
-
-	return picked, ok
+	return labels[picked], true
 }
 
 // weightRow says what the weight of an element is, and opens the Weight

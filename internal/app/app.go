@@ -43,6 +43,15 @@ type App struct {
 	// dialogs asks the user for files and folders.
 	dialogs fileDialogs
 
+	// input feeds extra input into Dear ImGui each frame, after the
+	// platform's. It is only ever set by the interface tests, to click and
+	// type.
+	input func()
+
+	// listed is told where every list with a search was laid out, by its
+	// id, for the interface tests to click it; nil otherwise.
+	listed func(id string, low, high imgui.Vec2)
+
 	// portrait is what the portrait panel shows. It is nil when the 3D view
 	// could not be started.
 	portrait *portrait
@@ -190,7 +199,14 @@ func (a *App) Close() {
 }
 
 func (a *App) frameSpec() gui.Frame {
-	return gui.Frame{Offscreen: a.offscreen, UI: a.frame}
+	return gui.Frame{Offscreen: a.offscreen, Input: a.feed, UI: a.frame}
+}
+
+// feed hands Dear ImGui the input the interface tests play, if any.
+func (a *App) feed() {
+	if a.input != nil {
+		a.input()
+	}
 }
 
 // offscreen draws what the interface shows of the GPU's own drawing, before

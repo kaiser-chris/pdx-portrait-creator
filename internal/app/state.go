@@ -77,9 +77,9 @@ type state struct {
 	category   int
 	geneSearch string
 
-	// templateSearch is what the list of templates open searches for; see
-	// templateCombo.
-	templateSearch string
+	// listSearch is what the list open searches for, of templates, of
+	// environments, of cameras or of animations; see searchList.
+	listSearch string
 
 	// showProblems shows the window of what went wrong reading the portrait.
 	showProblems bool

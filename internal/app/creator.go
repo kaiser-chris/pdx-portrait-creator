@@ -579,51 +579,92 @@ func (a *App) morphRow(morph *morphGene, changed, searching bool) {
 // names the game's files give them, with a search above it: a gene such as
 // the hairstyles has dozens. It reports the position of the template picked,
 // when another is.
-//
-// Only one list is open at a time, so they share the one search, which is
-// emptied and takes the keyboard each time a list opens.
 func (a *App) templateCombo(names []string, current int) (int, bool) {
 	imgui.SetNextItemWidth(-1)
 
-	if !imgui.BeginComboV("##template", names[current], imgui.ComboFlagsHeightLarge) {
+	return a.searchList("##template", names[current], names, nil, current)
+}
+
+// searchList is a list to pick one of its entries from, with a search above
+// it, for the lists that run long: a gene's templates, and the game's
+// environments, cameras and animations. labels are what the search looks in
+// and shows what it finds by, and shown, where given, what the list shows
+// while nothing is searched for, such as the animations' variants indented
+// under their sets. It reports the position of the entry picked, when another
+// is.
+//
+// Only one list is open at a time, so they share the one search, which is
+// emptied and takes the keyboard each time a list opens.
+func (a *App) searchList(id, preview string, labels, shown []string, current int) (int, bool) {
+	// The list opens as wide as its longest label, which a set and its
+	// variant make long, and never narrower than itself. The label of the
+	// most bytes is taken for the widest, which measures one of hundreds.
+	longest := ""
+	for _, label := range labels {
+		if len(label) > len(longest) {
+			longest = label
+		}
+	}
+
+	style := imgui.CurrentStyle()
+	width := imgui.CalcTextSize(longest).X + style.WindowPadding().X*2 + style.ScrollbarSize() + style.ItemSpacing().X
+	imgui.SetNextWindowSizeConstraints(imgui.Vec2{X: max(width, imgui.CalcItemWidth())}, imgui.Vec2{X: math.MaxFloat32, Y: math.MaxFloat32})
+
+	open := imgui.BeginComboV(id, preview, imgui.ComboFlagsHeightLarge)
+
+	// An open list has begun its popup, which is the last item then.
+	if a.listed != nil && !open {
+		a.listed(id, imgui.ItemRectMin(), imgui.ItemRectMax())
+	}
+
+	if !open {
 		return 0, false
 	}
 	defer imgui.EndCombo()
 
 	if imgui.IsWindowAppearing() {
-		a.state.templateSearch = ""
+		a.state.listSearch = ""
 		imgui.SetKeyboardFocusHere()
 	}
 
 	imgui.SetNextItemWidth(-1)
-	entered := imgui.InputTextWithHint("##search", gui.Iconed(gui.IconSearch, "Search"), &a.state.templateSearch, imgui.InputTextFlagsEnterReturnsTrue, nil)
+	entered := imgui.InputTextWithHint("##search", gui.Iconed(gui.IconSearch, "Search"), &a.state.listSearch, imgui.InputTextFlagsEnterReturnsTrue, nil)
 
-	shown := matching(names, a.state.templateSearch)
+	// A gap of the list's own background sets the search apart from what
+	// it finds.
+	imgui.Spacing()
 
-	// Enter takes the first template found.
-	if entered && len(shown) > 0 {
+	found := matching(labels, a.state.listSearch)
+
+	// Enter takes the first entry found.
+	if entered && len(found) > 0 {
 		imgui.CloseCurrentPopup()
 
-		return shown[0], shown[0] != current
+		return found[0], found[0] != current
 	}
 
-	if len(shown) == 0 {
-		imgui.TextDisabled("No template matches")
+	if len(found) == 0 {
+		imgui.TextDisabled("Nothing matches")
 
 		return 0, false
 	}
 
-	// The templates scroll beneath the search, which stays where it is.
-	appearing := imgui.IsWindowAppearing()
-	rows := min(len(shown), templateRows)
+	if shown == nil || strings.TrimSpace(a.state.listSearch) != "" {
+		shown = labels
+	}
 
-	imgui.BeginChildStrV("##templates", imgui.Vec2{Y: float32(rows) * imgui.TextLineHeightWithSpacing()}, 0, 0)
+	// The entries scroll beneath the search, which stays where it is.
+	appearing := imgui.IsWindowAppearing()
+	rows := min(len(found), listRows)
+
+	imgui.BeginChildStrV("##entries", imgui.Vec2{Y: float32(rows) * imgui.TextLineHeightWithSpacing()}, 0, 0)
 	defer imgui.EndChild()
 
 	picked, ok := 0, false
 
-	for _, position := range shown {
-		if imgui.SelectableBoolV(names[position], position == current, 0, imgui.Vec2{}) && position != current {
+	for _, position := range found {
+		// The label keeps an entry's id when what is shown of it changes.
+		if imgui.SelectableBoolV(shown[position]+"###"+labels[position], position == current, 0, imgui.Vec2{}) && position != current {
 			picked, ok = position, true
 			imgui.CloseCurrentPopup()
 		}
@@ -636,8 +677,9 @@ func (a *App) templateCombo(names []string, current int) (int, bool) {
 	return picked, ok
 }
 
-// templateRows is how many templates the list shows before it scrolls.
-const templateRows = 16
+// listRows is how many entries a list with a search shows before it
+// scrolls.
+const listRows = 16
 
 // matching are the positions of the names that hold a search, whatever their
 // case, in order; all of them for an empty search.
@@ -1029,29 +1071,35 @@ func (a *App) animationControls() {
 
 	imgui.SetNextItemWidth(gui.Scaled(animationListWidth))
 
-	if imgui.BeginCombo("##animation", current) {
-		if imgui.SelectableBoolV(noAnimation, playing.none, 0, imgui.Vec2{}) && !playing.none {
+	// None comes first, then every set with its variants indented under it,
+	// which a search shows by their whole labels, set and variant.
+	choices := playing.choices(p.sex)
+	labels, shown := []string{noAnimation}, []string{noAnimation}
+	at := 0
+
+	for position, choice := range choices {
+		labels = append(labels, choice.label())
+
+		if choice.variant == "" {
+			shown = append(shown, choice.label())
+		} else {
+			shown = append(shown, "    "+choice.variant)
+		}
+
+		if !playing.none && choice.set == playing.chosen && choice.variant == playing.variant {
+			at = position + 1
+		}
+	}
+
+	if picked, ok := a.searchList("##animation", current, labels, shown, at); ok {
+		if picked == 0 {
 			playing.none = true
-			playing.restart(p.sex)
+		} else {
+			choice := choices[picked-1]
+			playing.none, playing.chosen, playing.variant = false, choice.set, choice.variant
 		}
 
-		imgui.SetItemTooltip("The pose the meshes are stored in")
-
-		for _, choice := range playing.choices(p.sex) {
-			selected := !playing.none && choice.set == playing.chosen && choice.variant == playing.variant
-
-			label := choice.label()
-			if choice.variant != "" {
-				label = "    " + choice.variant
-			}
-
-			if imgui.SelectableBoolV(label+"###"+choice.label(), selected, 0, imgui.Vec2{}) && !selected {
-				playing.none, playing.chosen, playing.variant = false, choice.set, choice.variant
-				playing.restart(p.sex)
-			}
-		}
-
-		imgui.EndCombo()
+		playing.restart(p.sex)
 	}
 
 	imgui.SameLine()
@@ -1102,7 +1150,7 @@ func (a *App) stagingBar(origin, size imgui.Vec2, margin float32) {
 	imgui.SameLine()
 	imgui.SetNextItemWidth(listWidth)
 
-	if picked, ok := pickOne("##environment", p.staging.environment, noEnvironment, p.staging.environmentKeys()); ok {
+	if picked, ok := a.searchCombo("##environment", p.staging.environment, noEnvironment, p.staging.environmentKeys()); ok {
 		p.staging.environment, p.staging.chosen = picked, true
 	}
 
@@ -1113,35 +1161,8 @@ func (a *App) stagingBar(origin, size imgui.Vec2, margin float32) {
 	imgui.SameLine()
 	imgui.SetNextItemWidth(listWidth)
 
-	if picked, ok := pickOne("##camera", p.staging.camera, noCamera, p.staging.cameraKeys()); ok {
+	if picked, ok := a.searchCombo("##camera", p.staging.camera, noCamera, p.staging.cameraKeys()); ok {
 		p.staging.camera = picked
 		p.frame()
 	}
-}
-
-// pickOne is a list of keys to pick one of, or none, which it shows as a name
-// of its own. It reports the key picked, empty for none, when one is.
-func pickOne(id, current, none string, keys []string) (string, bool) {
-	shown := current
-	if shown == "" {
-		shown = none
-	}
-
-	picked, changed := "", false
-
-	if imgui.BeginCombo(id, shown) {
-		if imgui.SelectableBoolV(none, current == "", 0, imgui.Vec2{}) && current != "" {
-			picked, changed = "", true
-		}
-
-		for _, key := range keys {
-			if imgui.SelectableBoolV(key, key == current, 0, imgui.Vec2{}) && key != current {
-				picked, changed = key, true
-			}
-		}
-
-		imgui.EndCombo()
-	}
-
-	return picked, changed
 }
