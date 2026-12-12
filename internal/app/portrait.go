@@ -13,6 +13,7 @@ import (
 	"github.com/kaiser-chris/pdx-asset-go/texture"
 	"github.com/kaiser-chris/pdx-parser-go/asset"
 	"github.com/kaiser-chris/pdx-parser-go/database"
+	"github.com/kaiser-chris/pdx-parser-go/europauniversalis5"
 	"github.com/kaiser-chris/pdx-parser-go/folders"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 	staged "github.com/kaiser-chris/pdx-parser-go/portrait"
@@ -144,6 +145,10 @@ type portrait struct {
 	geneTextures map[string]*texture.Image
 	decalProblem string
 
+	// agot says the folders draw portraits with the shaders of A Game of
+	// Thrones, which hide the decals it marks; see agot.go.
+	agot bool
+
 	// highlight is what the portrait highlights; see highlight.go.
 	highlight highlighting
 
@@ -248,6 +253,7 @@ type portraitResult struct {
 	palettes        map[string]*texture.Image
 	swatches        map[string]*image.RGBA
 	decals          map[string]*texture.Image
+	agot            bool
 	diagnostics     report.Diagnostics
 	err             error
 }
@@ -366,6 +372,12 @@ func readPortrait(set *folders.Set, sex genes.Sex, dna *genes.DNA, from basis) p
 	result.genes = genes.Load(set)
 	result.diagnostics = append(result.diagnostics, result.genes.Diagnostics.Filter(report.SeverityWarning)...)
 
+	// The files do not say how wide the values of a DNA string are, and a
+	// string copied into Europa Universalis 5 must be as wide as its own.
+	if result.game == game.EuropaUniversalis5 {
+		result.genes.StringValueSize = europauniversalis5.DNAStringValueSize
+	}
+
 	result.ethnicities, diagnostics = genes.LoadEthnicities(set)
 	result.diagnostics = append(result.diagnostics, diagnostics.Filter(report.SeverityWarning)...)
 
@@ -416,6 +428,7 @@ func readPortrait(set *folders.Set, sex genes.Sex, dna *genes.DNA, from basis) p
 	decals, diagnostics := readGeneTextures(set, result.genes)
 	result.diagnostics = append(result.diagnostics, diagnostics...)
 	result.decals = decals
+	result.agot = usesAgotShaders(set)
 
 	// The props hung from joints are read once the portrait plays, with
 	// those of its animation, and the looks it is dressed in once it is
@@ -564,6 +577,7 @@ func (p *portrait) poll() bool {
 		p.modifiers = result.modifiers
 		p.palettes, p.swatches = result.palettes, result.swatches
 		p.geneTextures, p.decalProblem = result.decals, ""
+		p.agot = result.agot
 		p.basis = result.basis
 
 		age := int32(defaultAge)
@@ -980,6 +994,9 @@ func (p *portrait) draw() {
 // The games' overrides are all of faces, so they are laid over the head.
 func (p *portrait) layDecals() {
 	decals := p.character.decals(p.geneTextures)
+	if p.agot {
+		decals = withoutAgotMarked(decals)
+	}
 
 	if err := p.head.OverrideSkin(headPart, p.character.skinOverride(p.geneTextures)); err != nil && err.Error() != p.decalProblem {
 		p.decalProblem = err.Error()
