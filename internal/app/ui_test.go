@@ -792,12 +792,28 @@ func animated(t *testing.T, application *App) {
 		}
 	}
 
+	// An animation that changes a joint moves the portrait. A game whose idle
+	// is a pose, as Europa Universalis 5 stands in bind_pose, of frames that
+	// all hold the same, holds it instead.
+	moving := false
+
+	for _, samples := range playing.samples {
+		if samples != nil && samples.Frames > 1 && samples.Changes() != 0 {
+			moving = true
+		}
+	}
+
 	before := portrait.viewer.Image()
 	time.Sleep(300 * time.Millisecond)
 	application.Step()
 
-	if changed := differingPixels(before, portrait.viewer.Image()); changed == 0 {
+	changed := differingPixels(before, portrait.viewer.Image())
+
+	switch {
+	case moving && changed == 0:
 		t.Error("the portrait stood still while idle played")
+	case !moving && changed != 0:
+		t.Errorf("%d pixels changed while idle held a pose", changed)
 	}
 
 	// Paused, it stands still.
