@@ -29,6 +29,10 @@ type fileRequest struct {
 	// one to read; filter narrows it down to one kind of file.
 	save   bool
 	filter fileFilter
+
+	// overwrite has the dialog ask before a file that exists already is
+	// chosen to write, for a file that is written over rather than added to.
+	overwrite bool
 }
 
 // fileDialogs asks the user for somewhere to read or write. It returns an
@@ -69,6 +73,10 @@ func (d systemDialogs) choose(request fileRequest) (string, error) {
 		path string
 		err  error
 	)
+
+	if request.overwrite {
+		options = append(options, zenity.ConfirmOverwrite())
+	}
 
 	if request.save {
 		path, err = zenity.SelectFileSave(options...)

@@ -918,19 +918,25 @@ func (p *portrait) frameFace() {
 	p.viewer.Reset()
 }
 
-// frameFigure points the camera at the whole figure from the front: the body
-// and the head where it is now.
+// frameFigure points the camera at the whole figure from the front.
 func (p *portrait) frameFigure() {
-	face := p.face()
+	box := p.figureBox()
 	p.viewer.FieldOfView = 0
+	p.viewer.Frame(box[0], box[1])
+	p.viewer.Reset()
+}
+
+// figureBox is the box the whole figure fits in: the body and the head where
+// it is now.
+func (p *portrait) figureBox() [2][3]float32 {
+	box := p.face()
 
 	for axis := range 3 {
-		face[0][axis] = min(face[0][axis], p.body.Min[axis])
-		face[1][axis] = max(face[1][axis], p.body.Max[axis])
+		box[0][axis] = min(box[0][axis], p.body.Min[axis])
+		box[1][axis] = max(box[1][axis], p.body.Max[axis])
 	}
 
-	p.viewer.Frame(face[0], face[1])
-	p.viewer.Reset()
+	return box
 }
 
 // loaded reports whether there is a portrait to show.

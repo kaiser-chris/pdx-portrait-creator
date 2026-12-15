@@ -187,6 +187,10 @@ func (a *App) saveSettings() {
 	saved := &config.Settings{
 		Folders:        folders,
 		InterfaceScale: a.state.interfaceScale,
+
+		// The settings window does not show where exports go, so it keeps
+		// what it was.
+		ExportFolder: a.settings.ExportFolder,
 	}
 
 	if err := a.store.Save(saved); err != nil {

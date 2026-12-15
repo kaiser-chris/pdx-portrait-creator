@@ -36,6 +36,10 @@ type Settings struct {
 	// InterfaceScale is how large the interface is drawn, where one is its
 	// designed size. Zero follows the display scale of the monitor.
 	InterfaceScale float32 `json:",omitempty"`
+
+	// ExportFolder is where the last picture of a portrait was exported to,
+	// which the next export proposes.
+	ExportFolder string `json:",omitempty"`
 }
 
 // Default returns the settings used when no settings file exists yet.

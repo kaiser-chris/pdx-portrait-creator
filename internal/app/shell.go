@@ -173,6 +173,12 @@ func (a *App) menuBar() {
 
 		imgui.Separator()
 
+		if imgui.MenuItemBoolV(gui.Iconed(gui.IconCamera, labelExportImage), "Ctrl+E", false, a.canExport()) {
+			a.openExport()
+		}
+
+		imgui.Separator()
+
 		if imgui.MenuItemBoolV(gui.Iconed(gui.IconExit, "Exit"), "Alt+F4", false, true) {
 			a.window.RequestClose()
 		}
@@ -290,6 +296,10 @@ func (a *App) handleShortcuts() {
 
 	if io.KeyCtrl() && imgui.IsKeyPressedBool(imgui.KeyS) && a.canSaveModifier() {
 		a.saveModifier()
+	}
+
+	if io.KeyCtrl() && imgui.IsKeyPressedBool(imgui.KeyE) {
+		a.openExport()
 	}
 
 	if io.KeyCtrl() && imgui.IsKeyPressedBool(imgui.KeyS) && a.canSave() {

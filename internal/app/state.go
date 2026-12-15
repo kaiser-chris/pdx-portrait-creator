@@ -121,6 +121,10 @@ type state struct {
 	// frameRate judges whether the portrait is drawn fast enough; see
 	// slow.go.
 	frameRate frameRate
+
+	// export is the export window's choices and the export under way;
+	// see export.go.
+	export exporting
 }
 
 // selectFrames is how many frames the character panel is brought forward
@@ -135,7 +139,7 @@ type portraitView struct {
 }
 
 func newState(settings *config.Settings) state {
-	current := state{status: "Ready", welcome: true, ethnicityBoxes: true, selectCharacter: selectFrames}
+	current := state{status: "Ready", welcome: true, ethnicityBoxes: true, selectCharacter: selectFrames, export: newExporting()}
 
 	current.loadFrom(settings)
 

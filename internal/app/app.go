@@ -214,6 +214,10 @@ func (a *App) feed() {
 func (a *App) offscreen() {
 	a.pollPortrait()
 
+	// An export draws into the viewer's picture at a size of its own, so it
+	// goes first, and the portrait is drawn again at the panel's after it.
+	a.drawExport()
+
 	if a.portrait != nil {
 		a.portrait.draw()
 	}
@@ -235,6 +239,7 @@ func (a *App) frame() {
 	a.pollDialog()
 	a.pollDroppedFiles()
 	a.pollReferences()
+	a.pollExport()
 	a.expireError()
 
 	// The rate is judged on the frames of a portrait being drawn, which is
@@ -268,6 +273,7 @@ func (a *App) frame() {
 
 	a.settingsWindow()
 	a.aboutPopup()
+	a.exportWindow()
 	a.problemsWindow()
 	a.welcomeWindow()
 	a.pickerWindow()
