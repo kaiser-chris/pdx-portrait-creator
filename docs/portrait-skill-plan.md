@@ -22,7 +22,7 @@ portrait files together:
 | Package | What it does | Depends on |
 |---|---|---|
 | `game` | Which game a set of folders is, from how they are laid out. | `folders` |
-| `character` | How the game puts a portrait together, with the game's own default where its files do not say; the catalogue of the genes by category and name; which accessory genes a DNA gives and which are clothes; the parts, props and tags the accessory genes and portrait modifiers draw; later the character as its genes, sex and age, the attributes and decals they set, the portrait modifiers it is dressed in, which of them are drawn and in what order, and why a gene does nothing. | `game`, `genes`, `portrait`, the game packages |
+| `character` | How the game puts a portrait together, with the game's own default where its files do not say; the catalogue of the genes by category and name; which accessory genes a DNA gives and which are clothes; the parts, props and tags the accessory genes and portrait modifiers draw; and the character as its genes, sex and age: its DNA, the portrait modifiers it is dressed in, which of them are drawn and in what order, the attributes, decals, skin override and colour shift it is drawn with, and why a gene does nothing. | `game`, `genes`, `portrait`, the game packages |
 
 Each game's package also gets the assembly that game itself draws with,
 `DefaultAssembly`. The genes get `DNA.Dominant` and
@@ -33,7 +33,7 @@ needs raylib. Two packages are added on top, keeping that rule:
 
 | Package | What it does | Depends on |
 |---|---|---|
-| `portrait` | Plain Go. What a character draws as meshes and textures: the skin's textures and decal textures, the shift of the colours, reading everything a portrait is made from and building its body and head, seated on each other. | `entity`, `model`, `texture`, pdx-parser-go's `character` |
+| `portrait` | Plain Go. What a character draws as meshes and textures: the textures its decals and skin overrides name, reading everything a portrait is made from and building its body and head, seated on each other. | `entity`, `model`, `texture`, pdx-parser-go's `character` |
 | `studio` | The portrait on the GPU: its models morphed, posed and dressed, with their props and decals, lit by the game's environments and graded as the game grades them, seen through its cameras or framed on the face or the figure, and drawn into a picture, such as the creator's export. | `portrait`, `render`, `state`, `anim` |
 
 What stays in the creator is the interface: the panels, the dialogs, the
@@ -46,12 +46,13 @@ goroutines of its own, and which modifier is tried on or edited.
    which accessory genes a DNA gives and which are clothes, and the parts,
    props and tags the accessory genes and portrait modifiers draw. The
    creator uses them; `internal/game` goes.
-2. **The character** (pdx-parser-go `character`, the textures in pdx-asset-go
-   `portrait`). The genes as a character has them, its DNA, the
-   attributes, the decals, the skin override and the colour shift it draws
-   with, dressed in portrait modifiers, the game's rules for which modifiers
-   are drawn and in what order, and why a gene changes nothing. The creator's
-   `character` keeps only what the panel needs beside it.
+2. **The character** (pdx-parser-go `character`). The genes as a character
+   has them, its DNA, the portrait modifiers it is dressed in and the game's
+   rules for which are drawn and in what order, the attributes, the decals,
+   the skin override and the colour shift it draws with, and why a gene
+   changes nothing. The creator's `character` keeps only what of the portrait
+   has to be drawn again. Reading the textures the decals and overrides name
+   is left to phase 3, and laying them to `studio`.
 3. **Reading a portrait.** Everything a portrait is made from read from a set
    of folders in one call, and the head and the body built and seated. The
    creator's load runs it on its goroutine.

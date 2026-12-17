@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/kaiser-chris/pdx-asset-go/render"
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 )
 
 // Pointing at a gene in the character panel highlights the part of the
@@ -100,7 +101,7 @@ func (h *highlighting) update(p *portrait) {
 
 	// What a gene moves depends on the template it is at and on the age,
 	// which the age presets change it by.
-	key := fmt.Sprintf("%s@%s@%d", pointed, p.character.templatesOf(keys), p.character.age)
+	key := fmt.Sprintf("%s@%s@%d", pointed, p.character.templatesOf(keys), p.character.Age)
 	if key != h.pending {
 		h.pending, h.since = key, 0
 	}
@@ -132,8 +133,8 @@ func (h *highlighting) update(p *portrait) {
 // body is morphed before the head, which follows the joints of the body as
 // it is posed. The portrait is morphed back as the character has it.
 func measure(p *portrait, keys []string) measurement {
-	weakest := p.character.attributesWith(keys, 0)
-	strongest := p.character.attributesWith(keys, maxGeneValue)
+	weakest := p.character.AttributesWith(keys, 0)
+	strongest := p.character.AttributesWith(keys, characters.MaxValue)
 
 	p.body.Morph(weakest)
 	p.head.Morph(weakest)
@@ -143,7 +144,7 @@ func measure(p *portrait, keys []string) measurement {
 	p.head.Morph(strongest)
 	bodyAfter, headAfter := p.body.Snapshot(), p.head.Snapshot()
 
-	current := p.character.attributes()
+	current := p.character.Attributes()
 	p.body.Morph(current)
 	p.head.Morph(current)
 

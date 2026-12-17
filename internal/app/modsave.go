@@ -329,7 +329,7 @@ func sameFile(a, b string) bool {
 // INJECT: block of it for an inject, or into its own definition otherwise.
 // The file is made, with its folders, where there is none.
 func (a *App) writeGroup(group *projectGroup, path string, inject bool) {
-	merged, err := mergeGroup(a.project, a.portrait.character.looks.groups, group, path, inject)
+	merged, err := mergeGroup(a.project, a.portrait.character.Looks.Groups, group, path, inject)
 	if err != nil {
 		a.setError("%s could not be saved: %v", group.Key, err)
 

@@ -336,7 +336,7 @@ func (a *App) openPicker(kind pickerKind) {
 	p := a.portrait
 
 	a.state.welcome = false
-	a.state.picker = picker{open: true, kind: kind, sex: p.sex, before: p.basis, beforeDNA: p.character.dna(), beforeSex: p.sex, beforeLoaded: true}
+	a.state.picker = picker{open: true, kind: kind, sex: p.sex, before: p.basis, beforeDNA: p.character.DNA(), beforeSex: p.sex, beforeLoaded: true}
 }
 
 // pickables are what the picker lists, by the keys the game defines them

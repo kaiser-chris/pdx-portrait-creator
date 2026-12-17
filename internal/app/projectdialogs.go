@@ -5,6 +5,7 @@ import (
 
 	"github.com/AllenDang/cimgui-go/imgui"
 
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/database"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 
@@ -70,8 +71,8 @@ func (a *App) newElementPopup() {
 	}
 	defer imgui.EndPopup()
 
-	l := &a.portrait.character.looks
-	groups := l.groups
+	l := &a.portrait.character.Looks
+	groups := l.Groups
 
 	keys := make([]string, len(groups))
 	for index, group := range groups {
@@ -85,7 +86,7 @@ func (a *App) newElementPopup() {
 		form.group, form.other = picked, ""
 	}
 
-	group, ok := l.group(form.group)
+	group, ok := l.Group(form.group)
 	if !ok {
 		imgui.TextDisabled("Pick the portrait modifier to add the element to")
 
@@ -116,7 +117,7 @@ func (a *App) newElementPopup() {
 	imgui.Spacing()
 	imgui.TextUnformatted("Start from")
 
-	worn, wearing := l.choice(group)
+	worn, wearing := l.Choice(group)
 
 	if imgui.RadioButtonBool("Nothing: no DNA changes yet", form.from == fromNothing) {
 		form.from = fromNothing
@@ -208,7 +209,7 @@ type newGroupForm struct {
 // openNewGroup opens the dialog of a new group, set as the games' groups
 // mostly are.
 func (a *App) openNewGroup() {
-	a.state.workspace.newGroup = newGroupForm{open: true, usage: usageGame, behavior: behaviorWeighted, priority: 1}
+	a.state.workspace.newGroup = newGroupForm{open: true, usage: characters.UsageGame, behavior: behaviorWeighted, priority: 1}
 }
 
 // The ways the game picks an element of a group: at random by weight, or
@@ -234,7 +235,7 @@ func (a *App) newGroupPopup() {
 	}
 	defer imgui.EndPopup()
 
-	l := &a.portrait.character.looks
+	l := &a.portrait.character.Looks
 
 	setting := func(name string) {
 		imgui.AlignTextToFramePadding()
@@ -251,7 +252,7 @@ func (a *App) newGroupPopup() {
 
 	imgui.InputTextWithHint("##key", "my_mod_auras", &form.key, 0, nil)
 
-	keyProblem := groupKeyProblem(l.groups, form.key)
+	keyProblem := groupKeyProblem(l.Groups, form.key)
 	imgui.SetCursorPosX(gui.Scaled(settingLabelWidth))
 
 	if keyProblem != "" {
@@ -262,7 +263,7 @@ func (a *App) newGroupPopup() {
 
 	setting("usage")
 
-	for _, usage := range []string{usageGame, "none"} {
+	for _, usage := range []string{characters.UsageGame, "none"} {
 		if toggle(usage, form.usage == usage) {
 			form.usage = usage
 		}

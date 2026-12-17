@@ -102,53 +102,16 @@ func overrideProperties(override genes.TextureOverride) string {
 	return override.Specular
 }
 
-// skinOverride is the texture override the genes draw the skin of the head
-// with, as they are set: of the overrides the templates the genes are at give
-// the sex, the one of the greatest weight, the first of them where several
-// weigh the same. The games pick one by its weight at random where a DNA
-// gives several, which the shipped genes never do, so that a portrait keeps
-// one face rather than another each time it is drawn. No override draws the
-// skin with its own maps.
+// skinOverride are the maps the genes draw the skin of the head with, as
+// they are set, from the override pdx-parser-go's Character.SkinOverride
+// picks. No override draws the skin with its own maps.
 func (c *character) skinOverride(textures map[string]*texture.Image) render.SkinMaps {
-	var (
-		chosen *genes.TextureOverride
-		maps   render.SkinMaps
-	)
-
-	for _, morph := range c.drawnMorphs() {
-		overrides := morph.template.For(c.sex).TextureOverrides
-
-		for index := range overrides {
-			if chosen == nil || overrides[index].Weight > chosen.Weight {
-				chosen = &overrides[index]
-			}
-		}
+	chosen, ok := c.SkinOverride()
+	if !ok {
+		return render.SkinMaps{}
 	}
 
-	if chosen != nil {
-		maps = render.SkinMaps{Diffuse: textures[chosen.Diffuse], Normal: textures[chosen.Normal], Properties: textures[overrideProperties(*chosen)]}
-	}
-
-	return maps
-}
-
-// colourShift is how far the genes shift the hue, saturation and value of a
-// colour of the portrait, hair, skin or eye, as they are set, at the
-// portrait's age: how the games grey the hair of the old.
-func (c *character) colourShift(colour string) [3]float64 {
-	var total [3]float64
-
-	at := c.at()
-
-	for _, morph := range c.drawnMorphs() {
-		shift := c.all.HSVShift(morph.template.For(c.sex), colour, morph.strength, at)
-
-		for channel := range total {
-			total[channel] += shift[channel]
-		}
-	}
-
-	return total
+	return render.SkinMaps{Diffuse: textures[chosen.Diffuse], Normal: textures[chosen.Normal], Properties: textures[overrideProperties(*chosen)]}
 }
 
 // blendMode is the blend mode a gene file names, an overlay where it names
@@ -162,39 +125,24 @@ func blendMode(name string) render.BlendMode {
 	return mode
 }
 
-// decals are the decals the genes lay over the portrait at its age, in the
-// order of the genes: how opaque each is is its alpha curve at the gene's
-// strength, changed by its age. Those the age or the strength leave
-// transparent are left out.
+// decals are the decals the genes lay over the portrait at its age, as
+// pdx-parser-go's Character.Decals works them out, with their textures.
 func (c *character) decals(textures map[string]*texture.Image) []render.Decal {
 	var laid []render.Decal
 
-	at := c.at()
-
-	for _, morph := range c.drawnMorphs() {
-		template := morph.template
-
-		for index := range template.For(c.sex).Decals {
-			decal := &template.For(c.sex).Decals[index]
-
-			weight := c.all.DecalAlpha(decal, morph.strength, at)
-			if weight <= 0 {
-				continue
-			}
-
-			laid = append(laid, render.Decal{
-				BodyPart:       decal.BodyPart,
-				Diffuse:        textures[decal.Textures.Diffuse],
-				Normal:         textures[decal.Textures.Normal],
-				Properties:     textures[decal.Textures.Properties],
-				DiffuseMode:    blendMode(decal.BlendModes.Diffuse),
-				NormalMode:     blendMode(decal.BlendModes.Normal),
-				PropertiesMode: blendMode(decal.BlendModes.Properties),
-				Weight:         weight,
-				Priority:       decal.Priority,
-				PostSkinColor:  decal.PostSkinColor(),
-			})
-		}
+	for _, decal := range c.Decals() {
+		laid = append(laid, render.Decal{
+			BodyPart:       decal.BodyPart,
+			Diffuse:        textures[decal.Textures.Diffuse],
+			Normal:         textures[decal.Textures.Normal],
+			Properties:     textures[decal.Textures.Properties],
+			DiffuseMode:    blendMode(decal.BlendModes.Diffuse),
+			NormalMode:     blendMode(decal.BlendModes.Normal),
+			PropertiesMode: blendMode(decal.BlendModes.Properties),
+			Weight:         decal.Weight,
+			Priority:       decal.Priority,
+			PostSkinColor:  decal.PostSkinColor(),
+		})
 	}
 
 	return laid

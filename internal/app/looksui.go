@@ -63,20 +63,20 @@ func (a *App) looksPanel() {
 	}
 
 	p := a.portrait
-	l := &p.character.looks
+	l := &p.character.Looks
 	state := &a.state.looks
 
-	if imgui.Checkbox("Wear portrait modifiers", &l.on) {
-		l.stopTrying()
+	if imgui.Checkbox("Wear portrait modifiers", &l.Dressed) {
+		l.Trying = characters.Pick{}
 		p.character.redress()
 	}
 
-	if !l.on {
+	if !l.Dressed {
 		dimmedWrapped("Off, the portrait shows the DNA alone. Turn it on once the DNA is done, to see the character in the game's clothes, hair and beards.")
 	}
 
 	imgui.Separator()
-	imgui.BeginDisabledV(!l.on)
+	imgui.BeginDisabledV(!l.Dressed)
 	defer imgui.EndDisabled()
 
 	shown, hidden := a.listedGroups(l)
@@ -89,8 +89,8 @@ func (a *App) looksPanel() {
 	imgui.SameLine()
 
 	if imgui.Button(resetLabel) {
-		l.picked = nil
-		l.stopTrying()
+		l.UnpickAll()
+		l.Trying = characters.Pick{}
 		p.character.redress()
 	}
 
@@ -99,7 +99,7 @@ func (a *App) looksPanel() {
 	picked, fromMods := 0, 0
 
 	for _, group := range shown {
-		if _, ok := l.picked[group.Key]; ok {
+		if _, ok := l.Picked(group.Key); ok {
 			picked++
 		}
 
@@ -153,9 +153,9 @@ func (a *App) looksPanel() {
 
 // listedGroups are the groups the window lists, those the game picks from
 // for every character, in order of their keys, and how many it leaves out.
-func (a *App) listedGroups(l *looks) (shown []*genes.ModifierGroup, hidden int) {
-	for _, group := range l.groups {
-		if group.Usage == usageGame {
+func (a *App) listedGroups(l *characters.Looks) (shown []*genes.ModifierGroup, hidden int) {
+	for _, group := range l.Groups {
+		if group.Usage == characters.UsageGame {
 			shown = append(shown, group)
 		} else {
 			hidden++
@@ -183,7 +183,7 @@ func countGruesome(groups []*genes.ModifierGroup) int {
 // it leaves.
 func (a *App) looksTable(groups []*genes.ModifierGroup, footer float32) {
 	p := a.portrait
-	l := &p.character.looks
+	l := &p.character.Looks
 	state := &a.state.looks
 	search := strings.ToLower(strings.TrimSpace(state.search))
 
@@ -210,7 +210,7 @@ func (a *App) looksTable(groups []*genes.ModifierGroup, footer float32) {
 	tried, triedGroup := "", ""
 
 	for _, group := range groups {
-		_, isPicked := l.picked[group.Key]
+		_, isPicked := l.Picked(group.Key)
 
 		switch {
 		case state.filter == lookPicked && !isPicked,
@@ -237,8 +237,8 @@ func (a *App) looksTable(groups []*genes.ModifierGroup, footer float32) {
 		imgui.TableNextColumn()
 
 		if name, ok, pointed := a.elementCombo(group, l, comboWidth(isPicked)); ok {
-			l.pick(group.Key, name)
-			l.stopTrying()
+			l.Pick(group.Key, name)
+			l.Trying = characters.Pick{}
 			p.character.redress()
 		} else if pointed != "" {
 			tried, triedGroup = pointed, group.Key
@@ -248,7 +248,7 @@ func (a *App) looksTable(groups []*genes.ModifierGroup, footer float32) {
 			imgui.SameLine()
 
 			if imgui.Button(gui.IconReset) {
-				l.unpick(group.Key)
+				l.Unpick(group.Key)
 				p.character.redress()
 			}
 
@@ -264,8 +264,8 @@ func (a *App) looksTable(groups []*genes.ModifierGroup, footer float32) {
 
 	// What is pointed at in an open list is tried on, and taken off once the
 	// list closes.
-	if triedGroup != l.tryingGroup || tried != l.trying {
-		l.try(triedGroup, tried)
+	if triedGroup != l.Trying.Group || tried != l.Trying.Modifier {
+		l.Trying = characters.Pick{Group: triedGroup, Modifier: tried}
 		p.character.redress()
 	}
 }
@@ -276,22 +276,22 @@ func (a *App) looksTable(groups []*genes.ModifierGroup, footer float32) {
 // range can pick, or how strong a morph is within it. The game picks one by
 // chance; the middle of the range is drawn until one is picked. A range that
 // can pick only one accessory, and a change for another sex, have none.
-func (a *App) strengthRows(group *genes.ModifierGroup, l *looks) {
+func (a *App) strengthRows(group *genes.ModifierGroup, l *characters.Looks) {
 	p := a.portrait
 	c := p.character
 
-	element, ok := l.choice(group)
+	element, ok := l.Choice(group)
 	if !ok {
 		return
 	}
 
 	for index, change := range element.Genes {
 		spread, ranged := change.Range.Get()
-		if !ranged || change.Type != "" && change.Type != c.sex.String() {
+		if !ranged || change.Type != "" && change.Type != c.Sex.String() {
 			continue
 		}
 
-		value, picked := l.strength(group.Key, element.Name, index, spread)
+		value, picked := l.Strength(group.Key, element.Name, index, spread)
 		if !picked {
 			value = change.Strength()
 		}
@@ -300,18 +300,18 @@ func (a *App) strengthRows(group *genes.ModifierGroup, l *looks) {
 
 		switch change.Kind {
 		case "accessory":
-			template, picks := rangePicks(p.genes, change, c.sex)
+			template, picks := rangePicks(p.genes, change, c.Sex)
 			if len(picks) < 2 {
 				break
 			}
 
 			a.strengthLabel(change.Gene)
 
-			current, _ := template.For(c.sex).Pick(value)
+			current, _ := template.For(c.Sex).Pick(value)
 			imgui.SetNextItemWidth(comboWidth(picked))
 
 			if choice, ok := accessoryCombo("##strength", current, picks); ok {
-				l.setStrength(group.Key, element.Name, index, choice.At(0.5))
+				l.SetStrength(group.Key, element.Name, index, choice.At(0.5))
 				c.redress()
 			}
 
@@ -329,7 +329,7 @@ func (a *App) strengthRows(group *genes.ModifierGroup, l *looks) {
 			imgui.SetNextItemWidth(comboWidth(picked))
 
 			if imgui.SliderFloatV("##strength", &shown, float32(min(spread.Min, spread.Max)), float32(max(spread.Min, spread.Max)), "%.2f", imgui.SliderFlagsAlwaysClamp) {
-				l.setStrength(group.Key, element.Name, index, float64(shown))
+				l.SetStrength(group.Key, element.Name, index, float64(shown))
 				c.redress()
 			}
 
@@ -383,7 +383,7 @@ func (a *App) strengthReset(group, element string, change int, picked bool) {
 	imgui.SameLine()
 
 	if imgui.Button(gui.IconReset) {
-		a.portrait.character.looks.unsetStrength(group, element, change)
+		a.portrait.character.Looks.UnsetStrength(group, element, change)
 		a.portrait.character.redress()
 	}
 
@@ -465,14 +465,14 @@ func matchesGroup(group *genes.ModifierGroup, search string) bool {
 
 // shownChoice is what a list of a group's elements shows as the element it
 // is drawn with, and why where it is not picked.
-func shownChoice(group *genes.ModifierGroup, l *looks) (name, why string) {
-	picked, touched := l.picked[group.Key]
+func shownChoice(group *genes.ModifierGroup, l *characters.Looks) (name, why string) {
+	picked, touched := l.Picked(group.Key)
 
 	switch {
 	case picked != "":
 		return picked, ""
 	case !touched:
-		if modifier, ok := alwaysApplied(group); ok {
+		if modifier, ok := characters.AlwaysApplied(group); ok {
 			return modifier.Name, "always applied"
 		}
 	}
@@ -484,7 +484,7 @@ func shownChoice(group *genes.ModifierGroup, l *looks) (name, why string) {
 // search above it, as the list of a gene's templates has: the clothes of
 // Victoria 3 have hundreds. It reports the element picked, when one is, and
 // otherwise the one pointed at, to try on.
-func (a *App) elementCombo(group *genes.ModifierGroup, l *looks, width float32) (picked string, ok bool, pointed string) {
+func (a *App) elementCombo(group *genes.ModifierGroup, l *characters.Looks, width float32) (picked string, ok bool, pointed string) {
 	name, why := shownChoice(group, l)
 
 	preview := name

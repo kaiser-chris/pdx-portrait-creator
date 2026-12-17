@@ -3,6 +3,7 @@ package app
 import (
 	"time"
 
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/game"
 
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/config"
@@ -92,7 +93,7 @@ type state struct {
 	// characterLooks are the looks of the character being made, kept while
 	// a portrait modifier project dresses the base its own way, and
 	// characterView how its portrait was looked at.
-	characterLooks looks
+	characterLooks characters.Looks
 	characterView  portraitView
 
 	// looks is what the Portrait Modifiers window remembers; see looksui.go.

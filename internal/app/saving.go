@@ -202,7 +202,7 @@ func (a *App) copyPersistentDNA() {
 
 	dna := a.exportDNA()
 	dna.Sex = p.sex.String()
-	dna.Age = database.Some(p.character.at())
+	dna.Age = database.Some(p.character.At())
 
 	rl.SetClipboardText(genes.WritePersistentDNA(identifier, dna, "\n"))
 	a.setStatus("Copied the persistent DNA of %s", identifier)
@@ -266,7 +266,7 @@ func (a *App) checkIdentifier() bool {
 // the game's own have, so that it is written as common/persistent_dna holds
 // its DNA.
 func (a *App) exportDNA() *genes.DNA {
-	edited := a.portrait.character.dna()
+	edited := a.portrait.character.DNA()
 
 	file := a.portrait.basis.file
 	if file == nil || file.original == nil {

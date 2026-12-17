@@ -8,6 +8,7 @@ import (
 
 	"github.com/AllenDang/cimgui-go/imgui"
 
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/database"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 
@@ -53,15 +54,15 @@ func (a *App) setMode(mode workflow) {
 	}
 
 	if p := a.portrait; p != nil && p.character != nil {
-		groups := p.character.looks.groups
+		groups := p.character.Looks.Groups
 
 		if mode == modeModifiers {
-			a.state.characterLooks = p.character.looks
-			p.character.looks = looks{groups: groups}
+			a.state.characterLooks = p.character.Looks
+			p.character.Looks = characters.Looks{Groups: groups}
 		} else {
 			kept := a.state.characterLooks
-			kept.groups = groups
-			p.character.looks = kept
+			kept.Groups = groups
+			p.character.Looks = kept
 		}
 
 		p.character.redress()
@@ -99,8 +100,8 @@ func (a *App) syncLooks() {
 		return
 	}
 
-	l := &p.character.looks
-	l.groups = a.project.over(p.modifiers)
+	l := &p.character.Looks
+	l.Groups = a.project.over(p.modifiers)
 
 	if a.state.mode != modeModifiers {
 		return
@@ -108,9 +109,9 @@ func (a *App) syncLooks() {
 
 	pr := a.project
 
-	if !l.on || l.editingGroup != pr.group || l.editing != pr.element {
-		l.on = true
-		l.editingGroup, l.editing = pr.group, pr.element
+	if !l.Dressed || l.Editing != (characters.Pick{Group: pr.group, Modifier: pr.element}) {
+		l.Dressed = true
+		l.Editing = characters.Pick{Group: pr.group, Modifier: pr.element}
 		p.character.redress()
 	}
 }
@@ -134,8 +135,8 @@ func (a *App) baseBar() {
 	imgui.SameLineV(0, gui.Scaled(24))
 
 	for _, sex := range genes.Sexes {
-		if toggle(sexLabel(sex), c.sex == sex) && c.sex != sex {
-			a.start(p.basis, c.dna(), sex)
+		if toggle(sexLabel(sex), c.Sex == sex) && c.Sex != sex {
+			a.start(p.basis, c.DNA(), sex)
 		}
 
 		imgui.SameLine()
@@ -150,7 +151,7 @@ func (a *App) baseBar() {
 	imgui.SameLine()
 	imgui.SetNextItemWidth(gui.Scaled(140))
 
-	if imgui.SliderIntV("##age", &c.age, 0, maxAge, "%d years", imgui.SliderFlagsAlwaysClamp) {
+	if sliderInt("##age", &c.Age, characters.MaxAge, "%d years") {
 		c.changed = true
 	}
 }
@@ -186,7 +187,7 @@ func (a *App) projectPanel() {
 
 	pr := a.project
 	ws := &a.state.workspace
-	groups := a.portrait.character.looks.groups
+	groups := a.portrait.character.Looks.Groups
 
 	imgui.SetNextItemWidth(-1)
 	imgui.InputTextWithHint("##groups", gui.Iconed(gui.IconSearch, fmt.Sprintf("Filter %d portrait modifiers", len(groups))), &ws.groupSearch, 0, nil)
@@ -204,11 +205,11 @@ func (a *App) projectPanel() {
 				detail = fmt.Sprintf("%s · %d", unsavedSummary(changed), len(group.Modifiers))
 			}
 
-			if listRow(group.Key, detail, group.Key == pr.group, group.Usage != usageGame) && group.Key != pr.group {
+			if listRow(group.Key, detail, group.Key == pr.group, group.Usage != characters.UsageGame) && group.Key != pr.group {
 				pr.group, pr.element, ws.elementSearch = group.Key, "", ""
 			}
 
-			if group.Usage != usageGame {
+			if group.Usage != characters.UsageGame {
 				imgui.SetItemTooltip("usage = " + group.Usage + ": only worn where script names it")
 			}
 		}
@@ -222,7 +223,7 @@ func (a *App) projectPanel() {
 
 	imgui.Separator()
 
-	group, ok := a.portrait.character.looks.group(pr.group)
+	group, ok := a.portrait.character.Looks.Group(pr.group)
 	if !ok {
 		imgui.TextDisabled("Pick a portrait modifier to see its elements")
 
@@ -325,15 +326,15 @@ func (a *App) wearPanel() {
 	}
 
 	pr := a.project
-	l := &a.portrait.character.looks
+	l := &a.portrait.character.Looks
 
 	dimmedWrapped("What the base wears of the other portrait modifiers with the element edited, to see them together. Pointing at an element in a list tries it on.")
 	imgui.Separator()
 
 	var shown []*genes.ModifierGroup
 
-	for _, group := range l.groups {
-		if group.Usage == usageGame && group.Key != pr.group {
+	for _, group := range l.Groups {
+		if group.Usage == characters.UsageGame && group.Key != pr.group {
 			shown = append(shown, group)
 		}
 	}
@@ -412,7 +413,7 @@ func unsavedSummary(group *projectGroup) string {
 func (a *App) pickedElement() (*genes.ModifierGroup, *genes.PortraitModifier, int, bool) {
 	pr := a.project
 
-	group, ok := a.portrait.character.looks.group(pr.group)
+	group, ok := a.portrait.character.Looks.Group(pr.group)
 	if !ok {
 		return nil, nil, 0, false
 	}
@@ -645,7 +646,7 @@ func (a *App) geneChanges(group string, modifier *genes.PortraitModifier) bool {
 // usesOutfitTags reports whether any element of the game's tags its outfit,
 // as Europa Universalis 5's do and Victoria 3's do not.
 func (a *App) usesOutfitTags() bool {
-	for _, group := range a.portrait.character.looks.groups {
+	for _, group := range a.portrait.character.Looks.Groups {
 		for index := range group.Modifiers {
 			if len(group.Modifiers[index].OutfitTags) > 0 {
 				return true
@@ -764,7 +765,7 @@ func (a *App) geneChange(group, element string, index int, change *genes.GeneMod
 // picking one sets the value to the middle of the strengths that pick it,
 // which is saved. With a range, the game picks one of those the range covers
 // by chance, and picking one of them previews it, which is not saved; see
-// looks.strengths. A change of the mode modify adds to the DNA's strength,
+// Looks.SetStrength. A change of the mode modify adds to the DNA's strength,
 // which no accessory can be picked by, and has none. It reports whether the
 // change changed.
 func (a *App) accessoryField(group, element string, index int, change *genes.GeneModifier, field func(string)) bool {
@@ -795,7 +796,7 @@ func (a *App) accessoryField(group, element string, index int, change *genes.Gen
 		return false
 	}
 
-	choices := template.For(c.sex)
+	choices := template.For(c.Sex)
 
 	if spread, ranged := change.Range.Get(); ranged {
 		// The list is there even for a range of one accessory, which says what
@@ -805,9 +806,9 @@ func (a *App) accessoryField(group, element string, index int, change *genes.Gen
 			return false
 		}
 
-		l := &c.looks
+		l := &c.Looks
 
-		value, picked := l.strength(group, element, index, spread)
+		value, picked := l.Strength(group, element, index, spread)
 		if !picked {
 			value = change.Strength()
 		}
@@ -817,7 +818,7 @@ func (a *App) accessoryField(group, element string, index int, change *genes.Gen
 		field("preview")
 
 		if choice, ok := accessoryCombo("##preview", current, picks); ok {
-			l.setStrength(group, element, index, choice.At(0.5))
+			l.SetStrength(group, element, index, choice.At(0.5))
 			c.redress()
 		}
 
@@ -873,14 +874,14 @@ func (a *App) colourPlace(change *genes.GeneModifier) bool {
 	changed := false
 
 	place := [2]int32{
-		int32(math.Round(change.X.Or(0) * maxGeneValue)),
-		int32(math.Round(change.Y.Or(0) * maxGeneValue)),
+		int32(math.Round(change.X.Or(0) * characters.MaxValue)),
+		int32(math.Round(change.Y.Or(0) * characters.MaxValue)),
 	}
 
 	if gene, ok := p.genes.ColorGenes.Get(change.Gene); ok {
 		if swatch := p.swatches[gene.Color]; swatch != nil {
 			if _, _, picked := a.palettePicker(gene, &place, swatch); picked {
-				change.X, change.Y = database.Some(float64(place[0])/maxGeneValue), database.Some(float64(place[1])/maxGeneValue)
+				change.X, change.Y = database.Some(float64(place[0])/characters.MaxValue), database.Some(float64(place[1])/characters.MaxValue)
 				changed = true
 			}
 		}

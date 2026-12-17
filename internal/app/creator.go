@@ -168,7 +168,7 @@ func (a *App) portraitBar() {
 	imgui.SameLine()
 
 	if imgui.Button(labelResetAll) {
-		c.reset(c.basis)
+		c.reset(c.Basis)
 		p.highlight.forget()
 	}
 
@@ -177,8 +177,8 @@ func (a *App) portraitBar() {
 	imgui.SameLineV(0, gui.Scaled(24))
 
 	for _, sex := range genes.Sexes {
-		if toggle(sexLabel(sex), c.sex == sex) && c.sex != sex {
-			a.start(p.basis, c.dna(), sex)
+		if toggle(sexLabel(sex), c.Sex == sex) && c.Sex != sex {
+			a.start(p.basis, c.DNA(), sex)
 		}
 
 		imgui.SameLine()
@@ -190,7 +190,7 @@ func (a *App) portraitBar() {
 	imgui.SameLine()
 	imgui.SetNextItemWidth(gui.Scaled(180))
 
-	if imgui.SliderIntV("##age", &c.age, 0, maxAge, "%d years", imgui.SliderFlagsAlwaysClamp) {
+	if sliderInt("##age", &c.Age, characters.MaxAge, "%d years") {
 		c.changed = true
 	}
 
@@ -288,7 +288,7 @@ func (a *App) characterPanel() {
 // of its own, to try its portrait modifiers on another DNA.
 func (a *App) geneEditor() {
 	p := a.portrait
-	changed, counts := p.character.changes()
+	changed, counts := p.character.Changes()
 
 	// A category the game has no gene of is not listed, so it is not shown
 	// either: the first that is takes its place.
@@ -401,7 +401,7 @@ func (a *App) geneList(changed map[string]bool) {
 
 	// What each morph gene does depends on the sex and the age, which may
 	// have changed since the list was last drawn.
-	c.refreshIdle()
+	c.RefreshIdle()
 
 	search := strings.ToLower(strings.TrimSpace(a.state.geneSearch))
 
@@ -433,22 +433,22 @@ func (a *App) geneList(changed map[string]bool) {
 	shown := 0
 
 	for _, index := range c.morphOrder() {
-		morph := &c.morphs[index]
-		if !in(morph.category) || !matches(morph.name, morph.gene.Key) {
+		morph := &c.Morphs[index]
+		if !in(morph.Category) || !matches(morph.Name, morph.Gene.Key) {
 			continue
 		}
 
-		a.morphRow(morph, changed[morph.gene.Key], search != "")
+		a.morphRow(morph, changed[morph.Gene.Key], search != "")
 		shown++
 	}
 
-	for index := range c.accessories {
-		accessory := &c.accessories[index]
-		if accessory.hidden || !in(accessory.category) || !matches(accessory.name, accessory.gene.Key) {
+	for index := range c.Accessories {
+		accessory := &c.Accessories[index]
+		if accessory.Hidden || !in(accessory.Category) || !matches(accessory.Name, accessory.Gene.Key) {
 			continue
 		}
 
-		a.accessoryRow(accessory, changed[accessory.gene.Key], search != "")
+		a.accessoryRow(accessory, changed[accessory.Gene.Key], search != "")
 		shown++
 	}
 
@@ -529,30 +529,30 @@ func sliderWidth() float32 {
 // morphRow is one morph gene: its name, a choice of its templates where it
 // has more than one, and its strength, shown from -100 to 100 around the
 // middle a neutral DNA leaves it at.
-func (a *App) morphRow(morph *morphGene, changed, searching bool) {
+func (a *App) morphRow(morph *characters.Morph, changed, searching bool) {
 	p := a.portrait
 	c := p.character
 
-	imgui.PushIDStr(morph.gene.Key)
+	imgui.PushIDStr(morph.Gene.Key)
 	imgui.BeginGroup()
 
-	geneHeading(morph.name, morph.gene.Key, morph.idle, morph.category, searching)
+	geneHeading(morph.Name, morph.Gene.Key, morph.Idle, morph.Category, searching)
 
-	if len(morph.gene.Templates) > 1 {
-		names := make([]string, len(morph.gene.Templates))
-		for position, template := range morph.gene.Templates {
+	if len(morph.Gene.Templates) > 1 {
+		names := make([]string, len(morph.Gene.Templates))
+		for position, template := range morph.Gene.Templates {
 			names[position] = template.Name
 		}
 
-		if picked, ok := a.templateCombo(names, morph.template); ok {
-			morph.template = picked
+		if picked, ok := a.templateCombo(names, morph.Template); ok {
+			morph.Template = picked
 			c.changed = true
 		}
 	}
 
 	imgui.SetNextItemWidth(sliderWidth())
 
-	if imgui.SliderIntV("##value", &morph.value, 0, maxGeneValue, signed(morph.value), imgui.SliderFlagsAlwaysClamp) {
+	if sliderInt("##value", &morph.Value, characters.MaxValue, signed(morph.Value)) {
 		c.changed = true
 	}
 
@@ -563,13 +563,13 @@ func (a *App) morphRow(morph *morphGene, changed, searching bool) {
 	}
 
 	if resetButton(changed) {
-		c.resetGene(morph.gene.Key)
+		c.resetGene(morph.Gene.Key)
 	}
 
 	imgui.EndGroup()
 
 	if imgui.IsItemHoveredV(imgui.HoveredFlagsAllowWhenBlockedByActiveItem) {
-		p.highlight.point(morph.gene.Key, []string{morph.gene.Key})
+		p.highlight.point(morph.Gene.Key, []string{morph.Gene.Key})
 	}
 
 	rowGap()
@@ -698,11 +698,34 @@ func matching(names []string, search string) []int {
 	return found
 }
 
+// sliderInt is Dear ImGui's slider from 0 to high, clamped, for a value
+// pdx-parser-go keeps as an int, where Dear ImGui edits an int32.
+func sliderInt(label string, value *int, high int32, format string) bool {
+	edited := int32(*value)
+	if !imgui.SliderIntV(label, &edited, 0, high, format, imgui.SliderFlagsAlwaysClamp) {
+		return false
+	}
+
+	*value = int(edited)
+
+	return true
+}
+
+// place32 is a place in a palette as Dear ImGui edits it, and placeOf the
+// place again as pdx-parser-go keeps it.
+func place32(place [2]int) [2]int32 {
+	return [2]int32{int32(place[0]), int32(place[1])}
+}
+
+func placeOf(place [2]int32) [2]int {
+	return [2]int{int(place[0]), int(place[1])}
+}
+
 // signed shows a gene's strength from -100 to 100 around the middle of its
 // values, as the slider's label. It holds no verb of a format, so the slider
 // shows it as it is.
-func signed(value int32) string {
-	shown := int(math.Round((float64(value) - maxGeneValue/2.0) / (maxGeneValue / 2.0) * 100))
+func signed(value int) string {
+	shown := int(math.Round((float64(value) - characters.MaxValue/2.0) / (characters.MaxValue / 2.0) * 100))
 	if shown == 0 {
 		return "0"
 	}
@@ -712,40 +735,40 @@ func signed(value int32) string {
 
 // accessoryRow is one accessory gene: its template, and the strength that
 // picks one of the template's accessories, shown as the accessory picked.
-func (a *App) accessoryRow(accessory *accessoryGene, changed, searching bool) {
+func (a *App) accessoryRow(accessory *characters.Accessory, changed, searching bool) {
 	c := a.portrait.character
 
-	imgui.PushIDStr(accessory.gene.Key)
+	imgui.PushIDStr(accessory.Gene.Key)
 	imgui.BeginGroup()
 
-	geneHeading(accessory.name, accessory.gene.Key, "", accessory.category, searching)
+	geneHeading(accessory.Name, accessory.Gene.Key, "", accessory.Category, searching)
 
-	names := make([]string, len(accessory.templates))
-	for position, template := range accessory.templates {
+	names := make([]string, len(accessory.Templates))
+	for position, template := range accessory.Templates {
 		names[position] = template.Name
 	}
 
-	if picked, ok := a.templateCombo(names, accessory.template); ok {
-		accessory.template, accessory.absent = picked, false
+	if picked, ok := a.templateCombo(names, accessory.Template); ok {
+		accessory.Template, accessory.Absent = picked, false
 		c.partsChanged = true
 	}
 
 	label := "Nothing"
-	if picked, ok := c.picked(accessory); ok && picked != characters.EmptyAccessory {
+	if picked, ok := c.Picked(accessory); ok && picked != characters.EmptyAccessory {
 		label = picked
 	}
 
 	imgui.SetNextItemWidth(sliderWidth())
 
-	if imgui.SliderIntV("##value", &accessory.value, 0, maxGeneValue, strings.ReplaceAll(label, "%", "%%"), imgui.SliderFlagsAlwaysClamp) {
-		accessory.absent = false
+	if sliderInt("##value", &accessory.Value, characters.MaxValue, strings.ReplaceAll(label, "%", "%%")) {
+		accessory.Absent = false
 		c.partsChanged = true
 	}
 
 	imgui.SetItemTooltip("Picks one of the template's accessories by their weights")
 
 	if resetButton(changed) {
-		c.resetGene(accessory.gene.Key)
+		c.resetGene(accessory.Gene.Key)
 	}
 
 	imgui.EndGroup()
@@ -769,14 +792,14 @@ func (a *App) colourList(changed map[string]bool) {
 	}
 
 	for _, what := range []string{"skin", "hair", "eye"} {
-		colour, ok := c.colour(what)
+		colour, ok := c.Colour(what)
 		if !ok {
 			continue
 		}
 
-		imgui.PushIDStr(colour.gene.Key)
+		imgui.PushIDStr(colour.Gene.Key)
 
-		geneHeading(colour.name, colour.gene.Key, "", colour.category, false)
+		geneHeading(colour.Name, colour.Gene.Key, "", colour.Category, false)
 
 		swatch := p.swatches[what]
 		if swatch == nil {
@@ -786,8 +809,11 @@ func (a *App) colourList(changed map[string]bool) {
 			continue
 		}
 
-		left, width, picked := a.palettePicker(colour.gene, &colour.value, swatch)
+		picking := place32(colour.Value)
+
+		left, width, picked := a.palettePicker(colour.Gene, &picking, swatch)
 		if picked {
+			colour.Value = placeOf(picking)
 			c.coloursChanged = true
 		}
 
@@ -796,25 +822,25 @@ func (a *App) colourList(changed map[string]bool) {
 		imgui.SetCursorPosX(left)
 		imgui.SetNextItemWidth(width)
 
-		place := colour.value
+		place := place32(colour.Value)
 		if imgui.InputInt2("##place", &place) {
 			for axis := range place {
-				place[axis] = min(max(place[axis], 0), maxGeneValue)
+				place[axis] = min(max(place[axis], 0), characters.MaxValue)
 			}
 
-			if place != colour.value {
-				colour.value = place
+			if placeOf(place) != colour.Value {
+				colour.Value = placeOf(place)
 				c.coloursChanged = true
 			}
 		}
 
 		imgui.SetItemTooltip("Where the colour is in the palette, across and down, from 0 to 255")
 
-		if changed[colour.gene.Key] {
+		if changed[colour.Gene.Key] {
 			imgui.SameLine()
 
 			if imgui.Button(resetLabel) {
-				c.resetGene(colour.gene.Key)
+				c.resetGene(colour.Gene.Key)
 			}
 
 			imgui.SetItemTooltip("Set the colour back to what the portrait started from")
@@ -867,7 +893,7 @@ func (a *App) palettePicker(gene *genes.ColorGene, value *[2]int32, swatch *imag
 		u := min(max((mouse.X-origin.X)/width, 0), 1)
 		v := min(max((mouse.Y-origin.Y)/height, 0), 1)
 
-		next := [2]int32{int32(math.Round(float64(u) * maxGeneValue)), int32(math.Round(float64(v) * maxGeneValue))}
+		next := [2]int32{int32(math.Round(float64(u) * characters.MaxValue)), int32(math.Round(float64(v) * characters.MaxValue))}
 		if next != *value {
 			*value, changed = next, true
 		}
@@ -901,7 +927,7 @@ func (a *App) palettePicker(gene *genes.ColorGene, value *[2]int32, swatch *imag
 		imgui.SetTooltip(strings.ReplaceAll(tip, "%", "%%"))
 	}
 
-	marker := at(float64(value[0])/maxGeneValue, float64(value[1])/maxGeneValue)
+	marker := at(float64(value[0])/characters.MaxValue, float64(value[1])/characters.MaxValue)
 	draw.AddCircleV(marker, gui.Scaled(6), imgui.ColorConvertFloat4ToU32(imgui.Vec4{W: 1}), 0, gui.Scaled(3))
 	draw.AddCircleV(marker, gui.Scaled(6), imgui.ColorConvertFloat4ToU32(imgui.Vec4{X: 1, Y: 1, Z: 1, W: 1}), 0, gui.Scaled(1.5))
 

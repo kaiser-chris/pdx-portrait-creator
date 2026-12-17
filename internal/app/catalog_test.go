@@ -10,7 +10,7 @@ import (
 // A strength is shown from -100 to 100 around the middle a neutral DNA leaves
 // a gene at, as a label that holds no verb of a format.
 func TestSigned(t *testing.T) {
-	for value, want := range map[int32]string{0: "-100", 127: "0", 128: "0", 140: "+10", 255: "+100"} {
+	for value, want := range map[int]string{0: "-100", 127: "0", 128: "0", 140: "+10", 255: "+100"} {
 		if got := signed(value); got != want {
 			t.Errorf("signed(%d) = %q, want %q", value, got, want)
 		}
@@ -57,11 +57,11 @@ func TestListedCategories(t *testing.T) {
 		}
 	}
 
-	c := &character{
-		morphs:      []morphGene{{category: head}},
-		accessories: []accessoryGene{{category: hair}, {category: props, hidden: true}},
-		colours:     []colourGene{{category: colours}},
-	}
+	c := &character{Character: &characters.Character{
+		Morphs:      []characters.Morph{{Category: head}},
+		Accessories: []characters.Accessory{{Category: hair}, {Category: props, Hidden: true}},
+		Colours:     []characters.Colour{{Category: colours}},
+	}}
 
 	for index, category := range categories {
 		want := index == head || index == hair || index == colours

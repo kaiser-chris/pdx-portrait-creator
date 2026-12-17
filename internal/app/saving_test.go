@@ -15,6 +15,7 @@ import (
 
 	rl "github.com/gen2brain/raylib-go/raylib"
 
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/folders"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 	"github.com/kaiser-chris/pdx-parser-go/report"
@@ -151,7 +152,7 @@ func TestSavingDNA(t *testing.T) {
 	// A gene changed, and saved: the game's file is not written over, the
 	// dialog opens at the same place in the mod instead.
 	nose := morphOf(t, p.character, noseGene)
-	nose.value = 200
+	nose.Value = 200
 	p.character.changed = true
 	application.Step()
 
@@ -216,7 +217,7 @@ func TestSavingDNA(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	nose.value = 30
+	nose.Value = 30
 	application.save()
 	application.Step()
 
@@ -303,8 +304,8 @@ func TestSavingDNA(t *testing.T) {
 		t.Errorf("started from the clipboard, the basis is %+v", p.basis)
 	}
 
-	if nose := morphOf(t, p.character, noseGene); nose.value != 30 {
-		t.Errorf("started from the clipboard, the nose is %v, want 30", nose.value)
+	if nose := morphOf(t, p.character, noseGene); nose.Value != 30 {
+		t.Errorf("started from the clipboard, the nose is %v, want 30", nose.Value)
 	}
 
 	// The picker lists what was saved.
@@ -382,12 +383,12 @@ func TestSavingDNA(t *testing.T) {
 }
 
 // morphOf is the morph gene of a key.
-func morphOf(t *testing.T, c *character, key string) *morphGene {
+func morphOf(t *testing.T, c *character, key string) *characters.Morph {
 	t.Helper()
 
-	for index := range c.morphs {
-		if c.morphs[index].gene.Key == key {
-			return &c.morphs[index]
+	for index := range c.Morphs {
+		if c.Morphs[index].Gene.Key == key {
+			return &c.Morphs[index]
 		}
 	}
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/AllenDang/cimgui-go/imgui"
 
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 	"github.com/kaiser-chris/pdx-parser-go/script"
 
@@ -84,7 +85,7 @@ func TestPortraitModifierProject(t *testing.T) {
 
 	// The element picked of the clothes dresses the base, with nothing of the
 	// other groups but what the game always applies, until it is picked.
-	clothes, ok := portrait.character.looks.group("clothes")
+	clothes, ok := portrait.character.Looks.Group("clothes")
 	if !ok {
 		t.Fatal("the game has no clothes")
 	}
@@ -103,13 +104,13 @@ func TestPortraitModifierProject(t *testing.T) {
 
 	want := []string{element}
 
-	for _, group := range portrait.character.looks.groups {
-		if modifier, ok := alwaysApplied(group); ok && group.Usage == usageGame {
+	for _, group := range portrait.character.Looks.Groups {
+		if modifier, ok := characters.AlwaysApplied(group); ok && group.Usage == characters.UsageGame {
 			want = append(want, modifier.Name)
 		}
 	}
 
-	got := names(portrait.character.looks.modifiers())
+	got := names(portrait.character.Looks.Modifiers())
 	slices.Sort(got)
 	slices.Sort(want)
 
@@ -124,19 +125,19 @@ func TestPortraitModifierProject(t *testing.T) {
 
 	// Picked in the Worn With tab, another group is worn with the element edited,
 	// which stays what the clothes are drawn with while others are tried on.
-	hairstyles, ok := portrait.character.looks.group("hairstyles")
+	hairstyles, ok := portrait.character.Looks.Group("hairstyles")
 	if ok && len(hairstyles.Modifiers) > 1 {
-		portrait.character.looks.pick("hairstyles", hairstyles.Modifiers[1].Name)
-		portrait.character.looks.try("clothes", clothes.Fallback)
+		portrait.character.Looks.Pick("hairstyles", hairstyles.Modifiers[1].Name)
+		portrait.character.Looks.Trying = characters.Pick{Group: "clothes", Modifier: clothes.Fallback}
 		portrait.character.redress()
 		waitForRebuild(t, application)
 
-		if got := names(portrait.character.looks.modifiers()); !slices.Contains(got, element) || !slices.Contains(got, hairstyles.Modifiers[1].Name) {
+		if got := names(portrait.character.Looks.Modifiers()); !slices.Contains(got, element) || !slices.Contains(got, hairstyles.Modifiers[1].Name) {
 			t.Errorf("with the hair picked, the base wears %v, want %s and %s", got, element, hairstyles.Modifiers[1].Name)
 		}
 
-		portrait.character.looks.stopTrying()
-		portrait.character.looks.unpick("hairstyles")
+		portrait.character.Looks.Trying = characters.Pick{}
+		portrait.character.Looks.Unpick("hairstyles")
 		waitForRebuild(t, application)
 	}
 
@@ -219,7 +220,7 @@ func TestPortraitModifierProject(t *testing.T) {
 		t.Errorf("the portrait is %v wide, want the %v it was before the project", preview.Size().X, wide)
 	}
 
-	if portrait.character.looks.on || len(portrait.bodyParts) > 0 {
+	if portrait.character.Looks.Dressed || len(portrait.bodyParts) > 0 {
 		t.Errorf("back in making a character, it is dressed in %v", portrait.bodyParts)
 	}
 }
@@ -237,7 +238,7 @@ func TestPortraitModifierWindowsDraw(t *testing.T) {
 
 	waitForPortrait(t, application)
 	application.state.welcome = false
-	application.portrait.character.looks.on = true
+	application.portrait.character.Looks.Dressed = true
 	application.portrait.character.redress()
 	waitForRebuild(t, application)
 
@@ -257,11 +258,11 @@ func TestPortraitModifierWindowsDraw(t *testing.T) {
 		application.Step()
 	}
 
-	clothes, _ := application.portrait.character.looks.group("clothes")
+	clothes, _ := application.portrait.character.Looks.Group("clothes")
 	application.project.edit(clothes).add("first_test", nil)
 	application.project.edit(clothes).add("second_test", nil)
 
-	auras := &newGroupForm{key: "test_auras", usage: usageGame, behavior: behaviorWeighted, first: "glow"}
+	auras := &newGroupForm{key: "test_auras", usage: characters.UsageGame, behavior: behaviorWeighted, first: "glow"}
 	application.createGroup(auras)
 
 	application.saveModifier()

@@ -321,20 +321,20 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 
 	character := portrait.character
 
-	for _, morph := range character.morphs {
-		if morph.value != 127 || morph.template != 0 && morph.gene.Templates[morph.template].Index != 0 {
-			t.Errorf("%s is at %s %d, want its first template at 127", morph.gene.Key, morph.gene.Templates[morph.template].Name, morph.value)
+	for _, morph := range character.Morphs {
+		if morph.Value != 127 || morph.Template != 0 && morph.Gene.Templates[morph.Template].Index != 0 {
+			t.Errorf("%s is at %s %d, want its first template at 127", morph.Gene.Key, morph.Gene.Templates[morph.Template].Name, morph.Value)
 		}
 
 		// Every gene of the game has a category and a name.
-		if categories[morph.category].id == characters.CategoryOther {
-			t.Errorf("%s is not catalogued", morph.gene.Key)
+		if categories[morph.Category].id == characters.CategoryOther {
+			t.Errorf("%s is not catalogued", morph.Gene.Key)
 		}
 	}
 
-	for _, accessory := range character.accessories {
-		if !accessory.hidden && categories[accessory.category].id == characters.CategoryOther {
-			t.Errorf("%s is not catalogued", accessory.gene.Key)
+	for _, accessory := range character.Accessories {
+		if !accessory.Hidden && categories[accessory.Category].id == characters.CategoryOther {
+			t.Errorf("%s is not catalogued", accessory.Gene.Key)
 		}
 	}
 
@@ -344,35 +344,35 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 
 	morphing := 0
 
-	var nose *morphGene
+	var nose *characters.Morph
 
 	noseGene := installedOf(portrait.game).nose
 
-	for index := range character.morphs {
-		morph := &character.morphs[index]
-		if morph.drawn {
+	for index := range character.Morphs {
+		morph := &character.Morphs[index]
+		if morph.Drawn {
 			morphing++
 		}
 
-		if morph.gene.Key == noseGene {
+		if morph.Gene.Key == noseGene {
 			nose = morph
 		}
 
 		// The chin is shaped by an additive animation rather than a blend
 		// shape.
-		if morph.gene.Key == "gene_chin_forward" && !morph.drawn {
+		if morph.Gene.Key == "gene_chin_forward" && !morph.Drawn {
 			t.Error("gene_chin_forward is not drawn")
 		}
 	}
 
-	if len(character.morphs) < 50 || morphing < len(character.morphs)/3 || nose == nil || !nose.drawn {
-		t.Fatalf("%d morph genes, %d of them drawn, the nose %+v", len(character.morphs), morphing, nose)
+	if len(character.Morphs) < 50 || morphing < len(character.Morphs)/3 || nose == nil || !nose.Drawn {
+		t.Fatalf("%d morph genes, %d of them drawn, the nose %+v", len(character.Morphs), morphing, nose)
 	}
 
 	// Changing a gene changes the picture, and is counted as a change in its
 	// category.
 	before := portrait.viewer.Image()
-	nose.value = maxGeneValue
+	nose.Value = characters.MaxValue
 	character.changed = true
 	application.Step()
 
@@ -380,14 +380,14 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 		t.Error("changing the size of the nose changed nothing drawn")
 	}
 
-	if keys, counts := character.changes(); !keys[noseGene] || counts[nose.category] != 1 || len(keys) != 1 {
+	if keys, counts := character.Changes(); !keys[noseGene] || counts[nose.Category] != 1 || len(keys) != 1 {
 		t.Errorf("changes = %v, %v; want the nose alone", keys, counts)
 	}
 
 	character.resetGene(noseGene)
 
-	if nose.value != neutralValue {
-		t.Errorf("the nose is at %d after resetting it, want %d", nose.value, neutralValue)
+	if nose.Value != characters.NeutralValue {
+		t.Errorf("the nose is at %d after resetting it, want %d", nose.Value, characters.NeutralValue)
 	}
 
 	highlighted(t, application, nose)
@@ -423,7 +423,7 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 // highlighted checks that pointing at a gene highlights what it moves, once
 // it has been pointed at for long enough, and that the highlight goes when
 // nothing is pointed at.
-func highlighted(t *testing.T, application *App, nose *morphGene) {
+func highlighted(t *testing.T, application *App, nose *characters.Morph) {
 	t.Helper()
 
 	portrait := application.portrait
@@ -445,13 +445,13 @@ func highlighted(t *testing.T, application *App, nose *morphGene) {
 	plain := portrait.viewer.Image()
 
 	for range highlightDelay + 2 {
-		portrait.highlight.point(nose.gene.Key, []string{nose.gene.Key})
+		portrait.highlight.point(nose.Gene.Key, []string{nose.Gene.Key})
 		application.Step()
 	}
 
 	measured, ok := portrait.highlight.measured[portrait.highlight.shown]
 	if !ok || measured.furthest <= 0 {
-		t.Fatalf("highlighting %s measured %+v", nose.gene.Key, measured)
+		t.Fatalf("highlighting %s measured %+v", nose.Gene.Key, measured)
 	}
 
 	if changed := differingPixels(plain, portrait.viewer.Image()); changed < 100 {
@@ -466,7 +466,7 @@ func highlighted(t *testing.T, application *App, nose *morphGene) {
 
 	// Held, as while its slider is dragged, the gene is pointed at but the
 	// portrait is shown plain.
-	portrait.highlight.point(nose.gene.Key, []string{nose.gene.Key})
+	portrait.highlight.point(nose.Gene.Key, []string{nose.Gene.Key})
 	portrait.highlight.hold()
 	application.Step()
 
@@ -570,7 +570,7 @@ func startingPoints(t *testing.T, application *App) {
 		t.Errorf("basis = %+v, want %s", portrait.basis, data.ethnicity)
 	}
 
-	if hair, ok := portrait.character.colour("hair"); !ok || hair.value == [2]int32{} {
+	if hair, ok := portrait.character.Colour("hair"); !ok || hair.Value == [2]int{} {
 		t.Errorf("the hair colour of %s is %+v, want the ethnicity's", data.ethnicity, hair)
 	}
 
@@ -598,10 +598,10 @@ func startingPoints(t *testing.T, application *App) {
 	application.closePicker(false)
 
 	// A woman is another body and head, loaded anew with the same DNA.
-	application.start(portrait.basis, portrait.character.dna(), genes.Female)
+	application.start(portrait.basis, portrait.character.DNA(), genes.Female)
 	waitForPortrait(t, application)
 
-	if portrait.problem != nil || !portrait.loaded() || portrait.sex != genes.Female || portrait.character.sex != genes.Female {
+	if portrait.problem != nil || !portrait.loaded() || portrait.sex != genes.Female || portrait.character.Sex != genes.Female {
 		t.Fatalf("problem %v, sex %v, want a woman", portrait.problem, portrait.sex)
 	}
 
@@ -616,7 +616,7 @@ func startingPoints(t *testing.T, application *App) {
 	girlBody, girlHead := portrait.assembly.Entities(genes.Girl)
 	same := womanBody == girlBody && womanHead == girlHead
 
-	application.start(portrait.basis, portrait.character.dna(), genes.Girl)
+	application.start(portrait.basis, portrait.character.DNA(), genes.Girl)
 
 	if same && portrait.loading {
 		t.Error("becoming a girl loads anew, though she is drawn as the woman is")
@@ -626,7 +626,7 @@ func startingPoints(t *testing.T, application *App) {
 		waitForPortrait(t, application)
 	}
 
-	if portrait.problem != nil || portrait.sex != genes.Girl || portrait.character.sex != genes.Girl {
+	if portrait.problem != nil || portrait.sex != genes.Girl || portrait.character.Sex != genes.Girl {
 		t.Errorf("problem %v, sex %v; want a girl", portrait.problem, portrait.sex)
 	}
 
@@ -659,13 +659,13 @@ func agedDecals(t *testing.T, application *App) {
 
 	portrait := application.portrait
 	character := portrait.character
-	character.reset(character.basis)
+	character.reset(character.Basis)
 	portrait.frameFace()
 
 	dump := os.Getenv("PDX_DUMP_DIR")
 
-	for _, age := range []int32{defaultAge, maxAge} {
-		character.age = age
+	for _, age := range []int{characters.DefaultAge, characters.MaxAge} {
+		character.Age = age
 		character.changed = true
 		application.Step()
 
@@ -697,8 +697,8 @@ func agedDecals(t *testing.T, application *App) {
 	for _, gene := range installedOf(portrait.game).aged {
 		found := false
 
-		for _, morph := range character.morphs {
-			found = found || morph.gene.Key == gene && morph.drawn
+		for _, morph := range character.Morphs {
+			found = found || morph.Gene.Key == gene && morph.Drawn
 		}
 
 		if !found {
@@ -727,7 +727,7 @@ func agedDecals(t *testing.T, application *App) {
 		t.Errorf("the decals of an old man change %d pixels of his face, want them to show", changed)
 	}
 
-	character.age = defaultAge
+	character.Age = characters.DefaultAge
 	character.changed = true
 	application.Step()
 }
@@ -1024,10 +1024,10 @@ func TestAnimationProps(t *testing.T) {
 
 	// The props gene is listed, and a cane picked in it is held from the
 	// right hand.
-	var prop *accessoryGene
-	for index := range p.character.accessories {
-		if p.character.accessories[index].gene.Key == "props" {
-			prop = &p.character.accessories[index]
+	var prop *characters.Accessory
+	for index := range p.character.Accessories {
+		if p.character.Accessories[index].Gene.Key == "props" {
+			prop = &p.character.Accessories[index]
 		}
 	}
 
@@ -1039,12 +1039,12 @@ func TestAnimationProps(t *testing.T) {
 		return
 	}
 
-	if prop == nil || prop.hidden || categories[prop.category].id != "props" {
+	if prop == nil || prop.Hidden || categories[prop.Category].id != "props" {
 		t.Fatalf("the props gene is %+v, want it listed under Props", prop)
 	}
 
-	prop.template = slices.IndexFunc(prop.templates, func(template genes.AccessoryTemplate) bool { return template.Name == "gene_walkingcane_01" })
-	prop.value = 255
+	prop.Template = slices.IndexFunc(prop.Templates, func(template genes.AccessoryTemplate) bool { return template.Name == "gene_walkingcane_01" })
+	prop.Value = 255
 	p.character.partsChanged = true
 	settle()
 
@@ -1118,7 +1118,7 @@ func TestLooksDressThePortrait(t *testing.T) {
 	bare := portrait.viewer.Image()
 
 	// Dressing is a later step of making a character, and off to begin with.
-	if portrait.character.looks.on || len(portrait.bodyParts) > 0 {
+	if portrait.character.Looks.Dressed || len(portrait.bodyParts) > 0 {
 		t.Errorf("before it is turned on, the portrait is dressed in %v", portrait.bodyParts)
 	}
 
@@ -1135,8 +1135,8 @@ func TestLooksDressThePortrait(t *testing.T) {
 	}
 
 	dress := func(look string) {
-		portrait.character.looks.on = true
-		portrait.character.looks.pick("clothes", look)
+		portrait.character.Looks.Dressed = true
+		portrait.character.Looks.Pick("clothes", look)
 		portrait.character.redress()
 		waitForRebuild(t, application)
 	}
@@ -1208,7 +1208,7 @@ func TestLooksLayAWound(t *testing.T) {
 
 	portrait := application.portrait
 
-	decals, ok := portrait.character.looks.group("special_decals")
+	decals, ok := portrait.character.Looks.Group("special_decals")
 	if !ok {
 		t.Skip("the game's portrait modifiers lay no decals")
 	}
@@ -1227,8 +1227,8 @@ func TestLooksLayAWound(t *testing.T) {
 
 	laid := len(portrait.character.decals(portrait.geneTextures))
 
-	portrait.character.looks.on = true
-	portrait.character.looks.pick("special_decals", wound)
+	portrait.character.Looks.Dressed = true
+	portrait.character.Looks.Pick("special_decals", wound)
 	portrait.character.redress()
 	waitForRebuild(t, application)
 
@@ -1274,7 +1274,7 @@ func TestRangesOfSpecialGenesPick(t *testing.T) {
 
 	portrait := application.portrait
 
-	clothes, ok := portrait.character.looks.group("clothes")
+	clothes, ok := portrait.character.Looks.Group("clothes")
 	if !ok {
 		t.Skip("the game has no clothes")
 	}

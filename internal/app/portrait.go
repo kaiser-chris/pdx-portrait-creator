@@ -434,7 +434,7 @@ func readPortrait(set *folders.Set, sex genes.Sex, dna *genes.DNA, from basis) p
 
 	// The props hung from joints are read once the portrait plays, with
 	// those of its animation, and the looks it is dressed in once it is
-	// drawn; see props.go and looks.go.
+	// drawn; see props.go and looksui.go.
 	drawn, diagnostics := characters.DrawnParts(result.genes, result.accessories, result.genes.ApplyModifiers(dna, sex), sex)
 	result.diagnostics = append(result.diagnostics, diagnostics...)
 	result.tags = drawn.Tags
@@ -582,30 +582,30 @@ func (p *portrait) poll() bool {
 		p.agot = result.agot
 		p.basis = result.basis
 
-		age := int32(defaultAge)
+		age := characters.DefaultAge
 		if p.character != nil {
-			age = p.character.age
+			age = p.character.Age
 		}
 
 		if given, ok := result.dna.Age.Get(); ok {
-			age = ageOf(given)
+			age = characters.AgeOf(given)
 		}
 
 		// The looks picked stay picked through another sex or another start,
 		// and the new body is dressed in them as soon as it is drawn.
-		var kept looks
+		var kept characters.Looks
 		if p.character != nil {
-			kept = p.character.looks
-			kept.stopTrying()
+			kept = p.character.Looks
+			kept.Trying = characters.Pick{}
 		}
 
-		kept.groups = groupList(result.modifiers)
+		kept.Groups = characters.GroupsOf(result.modifiers)
 
 		p.character = newCharacter(result.genes, result.sex, result.dna, append(body.Attributes(), head.Attributes()...))
-		p.character.age = age
-		p.character.looks = kept
-		p.character.tags = result.tags
-		p.character.partsChanged = p.character.looks.dressing()
+		p.character.Age = age
+		p.character.Looks = kept
+		p.character.Tags = result.tags
+		p.character.partsChanged = p.character.Looks.Dressed
 		p.bodyParts = nil
 
 		p.animation.prepare(result.animations, result.packs, result.assets, result.body, result.head)
@@ -658,7 +658,7 @@ func (p *portrait) pollHead() {
 			p.head.Weld(p.body, weldTolerance)
 			p.animation.bodyChanged(result.body)
 			p.animation.restart(p.sex)
-			p.character.setDrawable(append(p.body.Attributes(), p.head.Attributes()...))
+			p.character.SetDrawable(append(p.body.Attributes(), p.head.Attributes()...))
 
 			p.character.changed, p.character.coloursChanged = true, true
 			p.highlight.forget()
@@ -707,7 +707,7 @@ func (p *portrait) rebuildHead() {
 	// The props of the animation are held beside those of the DNA, as the
 	// game holds them: the DNA's are mostly glasses and the like.
 	played := p.played
-	drawn, diagnostics := characters.DrawnParts(p.genes, p.accessories, p.character.dressed(), p.sex)
+	drawn, diagnostics := characters.DrawnParts(p.genes, p.accessories, p.character.Dressed(), p.sex)
 	parts := append(drawn.Head, played.Head...)
 	p.wantedProps = nil
 
@@ -722,8 +722,8 @@ func (p *portrait) rebuildHead() {
 
 	// Other tags set other settings of the genes, such as the shrinking of
 	// the legs under trousers.
-	if !slices.Equal(drawn.Tags, p.character.tags) {
-		p.character.tags = drawn.Tags
+	if !slices.Equal(drawn.Tags, p.character.Tags) {
+		p.character.Tags = drawn.Tags
 		p.character.changed = true
 	}
 
@@ -823,22 +823,22 @@ func (p *portrait) colour() {
 	// The looks may move a colour, as a portrait modifier's colour change
 	// does.
 	var dressed *genes.DNA
-	if p.character.looks.dressing() {
-		dressed = p.character.dressed().DNA
+	if p.character.Looks.Dressed {
+		dressed = p.character.Dressed().DNA
 	}
 
 	for what, target := range map[string]*[3]float32{"skin": &look.PaletteColor, "hair": &look.HairColor, "eye": &look.EyeColor} {
-		gene, ok := p.character.colour(what)
+		gene, ok := p.character.Colour(what)
 		if !ok {
 			continue
 		}
 
-		place := gene.value
-		if allele, ok := dressed.Dominant(gene.gene.Key); ok {
-			place = [2]int32{int32(allele.Value), int32(allele.Second)}
+		place := gene.Value
+		if allele, ok := dressed.Dominant(gene.Gene.Key); ok {
+			place = [2]int{allele.Value, allele.Second}
 		}
 
-		across, down := float64(place[0])/maxGeneValue, float64(place[1])/maxGeneValue
+		across, down := float64(place[0])/characters.MaxValue, float64(place[1])/characters.MaxValue
 
 		lookUp := p.palettes[what].Sample
 		if what == "hair" {
@@ -848,7 +848,7 @@ func (p *portrait) colour() {
 		}
 
 		if colour, ok := lookUp(across, down); ok {
-			colour = render.ShiftHSV(colour, p.character.colourShift(what))
+			colour = render.ShiftHSV(colour, p.character.ColourShift(what))
 
 			*target = render.PaletteColour(colour)
 			if p.assembly.SRGBColorPalettes {
@@ -974,7 +974,7 @@ func (p *portrait) draw() {
 	}
 
 	if p.character.changed {
-		attributes := p.character.attributes()
+		attributes := p.character.Attributes()
 		p.body.Morph(attributes)
 		p.head.Morph(attributes)
 		p.layDecals()
@@ -1067,13 +1067,13 @@ func (a *App) start(from basis, dna *genes.DNA, sex genes.Sex) {
 	}
 
 	p.basis = from
-	p.sex, p.character.sex = sex, sex
+	p.sex, p.character.Sex = sex, sex
 	p.character.reset(dna)
 	p.animation.restart(sex)
 	p.framing = true
 
 	if age, ok := dna.Age.Get(); ok {
-		p.character.age = ageOf(age)
+		p.character.Age = characters.AgeOf(age)
 	}
 
 	p.highlight.forget()

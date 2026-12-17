@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/database"
 	"github.com/kaiser-chris/pdx-parser-go/folders"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
@@ -150,7 +151,7 @@ func TestProjectNames(t *testing.T) {
 	}
 
 	for key, bad := range map[string]bool{"": true, "clothes": true, "my auras": true, "auras": false} {
-		if problem := groupKeyProblem(groupList(table), key); (problem != "") != bad {
+		if problem := groupKeyProblem(characters.GroupsOf(table), key); (problem != "") != bad {
 			t.Errorf("group %q: problem %q, want one: %v", key, problem, bad)
 		}
 	}
@@ -244,7 +245,7 @@ func TestSaveInjects(t *testing.T) {
 func TestSaveWritesANewGroup(t *testing.T) {
 	pr := newProject()
 	group := &projectGroup{
-		ModifierGroup: genes.ModifierGroup{Definition: database.Definition{Key: "auras"}, Usage: usageGame, SelectionBehavior: behaviorWeighted, Fallback: "glow"},
+		ModifierGroup: genes.ModifierGroup{Definition: database.Definition{Key: "auras"}, Usage: characters.UsageGame, SelectionBehavior: behaviorWeighted, Fallback: "glow"},
 		fresh:         true,
 		elements:      map[string]elementState{},
 		created:       map[string]string{},
@@ -260,7 +261,7 @@ func TestSaveWritesANewGroup(t *testing.T) {
 	}
 
 	auras, ok := readGroups(t, merged).Get("auras")
-	if !ok || auras.Fallback != "glow" || auras.Usage != usageGame || len(auras.Modifiers) != 1 || !strings.Contains(merged, "# TODO") {
+	if !ok || auras.Fallback != "glow" || auras.Usage != characters.UsageGame || len(auras.Modifiers) != 1 || !strings.Contains(merged, "# TODO") {
 		t.Errorf("merged\n%s\nwant the auras with glow and its TODO", merged)
 	}
 }
@@ -301,24 +302,24 @@ func TestSaveStart(t *testing.T) {
 // and draw the element a project edits, even of a group the game only uses
 // where script names it.
 func TestLooksTryOnAndEdit(t *testing.T) {
-	l := looks{groups: groupList(lookGroups(t)), on: true}
+	l := characters.Looks{Groups: characters.GroupsOf(lookGroups(t)), Dressed: true}
 
-	l.try("clothes", "coat")
+	l.Trying = characters.Pick{Group: "clothes", Modifier: "coat"}
 
-	if got := names(l.modifiers()); strings.Join(got, " ") != "shrink_body coat" {
+	if got := names(l.Modifiers()); strings.Join(got, " ") != "shrink_body coat" {
 		t.Errorf("trying the coat on = %v, want the body shrunk and the coat", got)
 	}
 
-	l.editingGroup, l.editing = "animations_props", "saber"
+	l.Editing = characters.Pick{Group: "animations_props", Modifier: "saber"}
 
-	if got := names(l.modifiers()); strings.Join(got, " ") != "saber shrink_body coat" {
+	if got := names(l.Modifiers()); strings.Join(got, " ") != "saber shrink_body coat" {
 		t.Errorf("editing the saber = %v, want it with the rest", got)
 	}
 
-	l.editingGroup, l.editing = "", ""
-	l.stopTrying()
+	l.Editing = characters.Pick{}
+	l.Trying = characters.Pick{}
 
-	if got := names(l.modifiers()); strings.Join(got, " ") != "shrink_body" {
+	if got := names(l.Modifiers()); strings.Join(got, " ") != "shrink_body" {
 		t.Errorf("stopped trying = %v, want the body shrunk alone, and no fallback", got)
 	}
 }
