@@ -17,6 +17,7 @@ import (
 
 	"github.com/AllenDang/cimgui-go/imgui"
 	portraits "github.com/kaiser-chris/pdx-asset-go/portrait"
+	"github.com/kaiser-chris/pdx-asset-go/studio"
 	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/game"
 
@@ -261,12 +262,12 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 	}
 
 	// The panel sized the picture to itself, and the body is in it.
-	width, height := application.portrait.viewer.Size()
+	width, height := application.portrait.Viewer.Size()
 	if width < 100 || height < 100 {
 		t.Errorf("the picture is %dx%d, want it sized to the panel", width, height)
 	}
 
-	picture := application.portrait.viewer.Image()
+	picture := application.portrait.Viewer.Image()
 
 	drawn := 0
 	for index := 3; index < len(picture.Pix); index += 4 {
@@ -288,9 +289,9 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 		application.Step()
 	}
 
-	if links := application.portrait.data.Assembly.Links(); len(links) > 0 {
-		_, body, bodyOK := application.portrait.body.JointPosition(links[0].Parent)
-		_, head, headOK := application.portrait.head.JointPosition(links[0].Child)
+	if links := application.portrait.Data.Assembly.Links(); len(links) > 0 {
+		_, body, bodyOK := application.portrait.Body.JointPosition(links[0].Parent)
+		_, head, headOK := application.portrait.Head.JointPosition(links[0].Child)
 
 		distance := math.Sqrt(float64((body[0]-head[0])*(body[0]-head[0]) + (body[1]-head[1])*(body[1]-head[1]) + (body[2]-head[2])*(body[2]-head[2])))
 		if !bodyOK || !headOK || distance > 5 {
@@ -347,7 +348,7 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 
 	var nose *characters.Morph
 
-	noseGene := installedOf(portrait.data.Game).nose
+	noseGene := installedOf(portrait.Data.Game).nose
 
 	for index := range character.Morphs {
 		morph := &character.Morphs[index]
@@ -372,12 +373,12 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 
 	// Changing a gene changes the picture, and is counted as a change in its
 	// category.
-	before := portrait.viewer.Image()
+	before := portrait.Viewer.Image()
 	nose.Value = characters.MaxValue
 	character.changed = true
 	application.Step()
 
-	if changed := differingPixels(before, portrait.viewer.Image()); changed == 0 {
+	if changed := differingPixels(before, portrait.Viewer.Image()); changed == 0 {
 		t.Error("changing the size of the nose changed nothing drawn")
 	}
 
@@ -396,11 +397,11 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 	animated(t, application)
 
 	// Turning the camera turns the body.
-	portrait.viewer.Rotate(1, 0)
+	portrait.Viewer.Rotate(1, 0)
 	application.Step()
 
-	if portrait.viewer.Yaw != 1 {
-		t.Errorf("yaw = %v after turning by 1", portrait.viewer.Yaw)
+	if portrait.Viewer.Yaw != 1 {
+		t.Errorf("yaw = %v after turning by 1", portrait.Viewer.Yaw)
 	}
 
 	// The panel draws every category, a search, and a search that finds
@@ -431,19 +432,19 @@ func highlighted(t *testing.T, application *App, nose *characters.Morph) {
 
 	// The portrait stands still, so that only the highlight changes what is
 	// drawn.
-	portrait.animation.none = true
-	portrait.animation.restart(portrait.sex)
+	portrait.Animation.None = true
+	portrait.Animation.Restart(portrait.Sex)
 
 	defer func() {
-		portrait.animation.none = false
-		portrait.animation.restart(portrait.sex)
+		portrait.Animation.None = false
+		portrait.Animation.Restart(portrait.Sex)
 	}()
 
 	portrait.highlight.enabled = true
-	portrait.frameFace()
+	portrait.FrameFace()
 	application.Step()
 
-	plain := portrait.viewer.Image()
+	plain := portrait.Viewer.Image()
 
 	for range highlightDelay + 2 {
 		portrait.highlight.point(nose.Gene.Key, []string{nose.Gene.Key})
@@ -451,16 +452,16 @@ func highlighted(t *testing.T, application *App, nose *characters.Morph) {
 	}
 
 	measured, ok := portrait.highlight.measured[portrait.highlight.shown]
-	if !ok || measured.furthest <= 0 {
+	if !ok || measured.Furthest <= 0 {
 		t.Fatalf("highlighting %s measured %+v", nose.Gene.Key, measured)
 	}
 
-	if changed := differingPixels(plain, portrait.viewer.Image()); changed < 100 {
+	if changed := differingPixels(plain, portrait.Viewer.Image()); changed < 100 {
 		t.Errorf("highlighting the nose changes %d pixels, want it to show", changed)
 	}
 
 	if dump := os.Getenv("PDX_DUMP_DIR"); dump != "" {
-		if err := writePNG(filepath.Join(dump, "portrait_highlight_nose.png"), portrait.viewer.Image()); err != nil {
+		if err := writePNG(filepath.Join(dump, "portrait_highlight_nose.png"), portrait.Viewer.Image()); err != nil {
 			t.Error(err)
 		}
 	}
@@ -471,7 +472,7 @@ func highlighted(t *testing.T, application *App, nose *characters.Morph) {
 	portrait.highlight.hold()
 	application.Step()
 
-	if changed := differingPixels(plain, portrait.viewer.Image()); changed != 0 {
+	if changed := differingPixels(plain, portrait.Viewer.Image()); changed != 0 {
 		t.Errorf("%d pixels differ while the highlight is held", changed)
 	}
 
@@ -479,7 +480,7 @@ func highlighted(t *testing.T, application *App, nose *characters.Morph) {
 	application.Step()
 	application.Step()
 
-	if changed := differingPixels(plain, portrait.viewer.Image()); changed != 0 {
+	if changed := differingPixels(plain, portrait.Viewer.Image()); changed != 0 {
 		t.Errorf("%d pixels still differ once nothing is pointed at", changed)
 	}
 }
@@ -491,16 +492,16 @@ func stagedInEnvironments(t *testing.T, application *App) {
 	t.Helper()
 
 	portrait := application.portrait
-	staging := &portrait.staging
+	staging := &portrait.Staging
 
-	if staging.environment != staging.grading.defaultEnvironment || len(staging.cameraKeys()) == 0 {
-		t.Fatalf("environment %q, %d cameras; want %s and the game's cameras", staging.environment, len(staging.cameraKeys()), staging.grading.defaultEnvironment)
+	if staging.Environment != staging.Grading.DefaultEnvironment || len(staging.CameraKeys()) == 0 {
+		t.Fatalf("environment %q, %d cameras; want %s and the game's cameras", staging.Environment, len(staging.CameraKeys()), staging.Grading.DefaultEnvironment)
 	}
 
 	// The cubemap is read off the thread that draws.
 	deadline := time.Now().Add(30 * time.Second)
 
-	for application.Step(); len(staging.reading) > 0; application.Step() {
+	for application.Step(); portrait.Reading(); application.Step() {
 		if time.Now().After(deadline) {
 			t.Fatal("the cubemap was not read within half a minute")
 		}
@@ -508,49 +509,49 @@ func stagedInEnvironments(t *testing.T, application *App) {
 
 	// Victoria 3 tonemaps by the ACES curve, the others by the Uncharted
 	// curve their settings shape.
-	lighting := staging.lighting(portrait)
+	lighting := portrait.Lighting()
 	if lighting == nil || len(lighting.Lights) == 0 || lighting.Environment == nil || lighting.Shadow == nil {
 		t.Fatalf("lighting = %+v, want the environment's lights, cubemap and shadow", lighting)
 	}
 
-	if aces := portrait.data.Game == game.Victoria3; lighting.ACES != aces || (lighting.Tonemap != nil) == aces {
-		t.Errorf("ACES %v, tonemap %+v; want %v tonemapped as it is", lighting.ACES, lighting.Tonemap, portrait.data.Game)
+	if aces := portrait.Data.Game == game.Victoria3; lighting.ACES != aces || (lighting.Tonemap != nil) == aces {
+		t.Errorf("ACES %v, tonemap %+v; want %v tonemapped as it is", lighting.ACES, lighting.Tonemap, portrait.Data.Game)
 	}
 
 	// The ambient occlusion is drawn where the settings ask for it, in a game
 	// graded with it.
-	ssao, ok := staging.settings.SSAO.Get()
-	if asked := ok && ssao.Enabled && staging.grading.occludes; asked != (lighting.Occlusion != nil) {
+	ssao, ok := portrait.Data.Settings.SSAO.Get()
+	if asked := ok && ssao.Enabled && staging.Grading.Occludes; asked != (lighting.Occlusion != nil) {
 		t.Errorf("occlusion %+v, want one %v as the settings and the grading ask", lighting.Occlusion, asked)
 	}
 
-	portrait.animation.paused = true
+	portrait.Animation.Paused = true
 	application.Step()
 
-	lit := portrait.viewer.Image()
+	lit := portrait.Viewer.Image()
 
-	staging.environment = ""
+	staging.Environment = ""
 	application.Step()
 
-	if staging.lighting(portrait) != nil {
+	if portrait.Lighting() != nil {
 		t.Error("no environment picked lights with one")
 	}
 
-	if changed := differingPixels(lit, portrait.viewer.Image()); changed < 1000 {
+	if changed := differingPixels(lit, portrait.Viewer.Image()); changed < 1000 {
 		t.Errorf("the studio lights the portrait as the environment does, %d pixels apart", changed)
 	}
 
 	// A camera of the game stands where it says, and framing lets go of it.
-	staging.camera = "camera_body"
-	portrait.frame()
+	staging.Camera = "camera_body"
+	portrait.Frame()
 
-	if fov := portrait.viewer.FieldOfView; fov != 20 {
+	if fov := portrait.Viewer.FieldOfView; fov != 20 {
 		t.Errorf("camera_body sees %v degrees, want its 20", fov)
 	}
 
-	staging.environment, staging.camera = staging.grading.defaultEnvironment, ""
-	portrait.animation.paused = false
-	portrait.frame()
+	staging.Environment, staging.Camera = staging.Grading.DefaultEnvironment, ""
+	portrait.Animation.Paused = false
+	portrait.Frame()
 	application.Step()
 }
 
@@ -561,7 +562,7 @@ func startingPoints(t *testing.T, application *App) {
 	t.Helper()
 
 	portrait := application.portrait
-	data := installedOf(portrait.data.Game)
+	data := installedOf(portrait.Data.Game)
 
 	application.openPicker(pickEthnicities)
 	application.pick(data.ethnicity)
@@ -575,7 +576,7 @@ func startingPoints(t *testing.T, application *App) {
 		t.Errorf("the hair colour of %s is %+v, want the ethnicity's", data.ethnicity, hair)
 	}
 
-	if portrait.viewer.Look.HairColor == render.DefaultLook.HairColor {
+	if portrait.Viewer.Look.HairColor == render.DefaultLook.HairColor {
 		t.Error("the hair is drawn in the stand in colour")
 	}
 
@@ -583,15 +584,15 @@ func startingPoints(t *testing.T, application *App) {
 	application.pick(data.character)
 	waitForHead(t, application)
 
-	if portrait.basis.kind != basisCharacter || len(portrait.parts) <= 3 {
-		t.Errorf("basis %+v drawn with %v, want %s's hair as well as the eyes, eyelashes and teeth", portrait.basis, portrait.parts, data.character)
+	if portrait.basis.kind != basisCharacter || len(portrait.HeadParts) <= 3 {
+		t.Errorf("basis %+v drawn with %v, want %s's hair as well as the eyes, eyelashes and teeth", portrait.basis, portrait.HeadParts, data.character)
 	}
 
 	if dump := os.Getenv("PDX_DUMP_DIR"); dump != "" {
-		portrait.frameFace()
+		portrait.FrameFace()
 		application.Step()
 
-		if err := writePNG(filepath.Join(dump, "portrait_lincoln.png"), portrait.viewer.Image()); err != nil {
+		if err := writePNG(filepath.Join(dump, "portrait_lincoln.png"), portrait.Viewer.Image()); err != nil {
 			t.Error(err)
 		}
 	}
@@ -602,8 +603,8 @@ func startingPoints(t *testing.T, application *App) {
 	application.start(portrait.basis, portrait.character.DNA(), genes.Female)
 	waitForPortrait(t, application)
 
-	if portrait.problem != nil || !portrait.loaded() || portrait.sex != genes.Female || portrait.character.Sex != genes.Female {
-		t.Fatalf("problem %v, sex %v, want a woman", portrait.problem, portrait.sex)
+	if portrait.problem != nil || !portrait.loaded() || portrait.Sex != genes.Female || portrait.character.Sex != genes.Female {
+		t.Fatalf("problem %v, sex %v, want a woman", portrait.problem, portrait.Sex)
 	}
 
 	if portrait.basis.key != data.character {
@@ -613,8 +614,8 @@ func startingPoints(t *testing.T, application *App) {
 	// In Victoria 3 a girl is drawn with the woman's body and head, so
 	// becoming one loads nothing and only the settings of the genes change;
 	// the other games give a girl a body of her own, which is loaded anew.
-	womanBody, womanHead := portrait.data.Assembly.Entities(genes.Female)
-	girlBody, girlHead := portrait.data.Assembly.Entities(genes.Girl)
+	womanBody, womanHead := portrait.Data.Assembly.Entities(genes.Female)
+	girlBody, girlHead := portrait.Data.Assembly.Entities(genes.Girl)
 	same := womanBody == girlBody && womanHead == girlHead
 
 	application.start(portrait.basis, portrait.character.DNA(), genes.Girl)
@@ -627,8 +628,8 @@ func startingPoints(t *testing.T, application *App) {
 		waitForPortrait(t, application)
 	}
 
-	if portrait.problem != nil || portrait.sex != genes.Girl || portrait.character.Sex != genes.Girl {
-		t.Errorf("problem %v, sex %v; want a girl", portrait.problem, portrait.sex)
+	if portrait.problem != nil || portrait.Sex != genes.Girl || portrait.character.Sex != genes.Girl {
+		t.Errorf("problem %v, sex %v; want a girl", portrait.problem, portrait.Sex)
 	}
 
 	application.Step()
@@ -661,7 +662,7 @@ func agedDecals(t *testing.T, application *App) {
 	portrait := application.portrait
 	character := portrait.character
 	character.reset(character.Basis)
-	portrait.frameFace()
+	portrait.FrameFace()
 
 	dump := os.Getenv("PDX_DUMP_DIR")
 
@@ -674,12 +675,12 @@ func agedDecals(t *testing.T, application *App) {
 			continue
 		}
 
-		if err := writePNG(filepath.Join(dump, fmt.Sprintf("portrait_face_age_%d.png", age)), portrait.viewer.Image()); err != nil {
+		if err := writePNG(filepath.Join(dump, fmt.Sprintf("portrait_face_age_%d.png", age)), portrait.Viewer.Image()); err != nil {
 			t.Error(err)
 		}
 	}
 
-	decals := character.decals(portrait.data.Textures)
+	decals := portrait.Decals(character.Character)
 
 	laid := map[string]bool{}
 
@@ -695,7 +696,7 @@ func agedDecals(t *testing.T, application *App) {
 		t.Fatalf("%d decals are laid at the whole of a life, over %v; want wrinkles over the head", len(decals), laid)
 	}
 
-	for _, gene := range installedOf(portrait.data.Game).aged {
+	for _, gene := range installedOf(portrait.Data.Game).aged {
 		found := false
 
 		for _, morph := range character.Morphs {
@@ -708,10 +709,10 @@ func agedDecals(t *testing.T, application *App) {
 	}
 
 	// The decals are drawn: the face without them is another.
-	aged := portrait.viewer.Image()
+	aged := portrait.Viewer.Image()
 
-	for _, uploaded := range []*render.Model{portrait.body, portrait.head} {
-		if err := uploaded.LayDecals(nil, portrait.viewer.Look); err != nil {
+	for _, uploaded := range []*render.Model{portrait.Body, portrait.Head} {
+		if err := uploaded.LayDecals(nil, portrait.Viewer.Look); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -719,12 +720,12 @@ func agedDecals(t *testing.T, application *App) {
 	application.Step()
 
 	if dump != "" {
-		if err := writePNG(filepath.Join(dump, "portrait_face_age_100_without_decals.png"), portrait.viewer.Image()); err != nil {
+		if err := writePNG(filepath.Join(dump, "portrait_face_age_100_without_decals.png"), portrait.Viewer.Image()); err != nil {
 			t.Error(err)
 		}
 	}
 
-	if changed := differingPixels(aged, portrait.viewer.Image()); changed < 100 {
+	if changed := differingPixels(aged, portrait.Viewer.Image()); changed < 100 {
 		t.Errorf("the decals of an old man change %d pixels of his face, want them to show", changed)
 	}
 
@@ -773,10 +774,10 @@ func animated(t *testing.T, application *App) {
 	t.Helper()
 
 	portrait := application.portrait
-	playing := &portrait.animation
+	playing := &portrait.Animation
 
-	if playing.chosen != defaultAnimation || playing.none {
-		t.Fatalf("playing %q, none %v; want %s", playing.chosen, playing.none, defaultAnimation)
+	if playing.Set != studio.DefaultAnimation || playing.None {
+		t.Fatalf("playing %q, none %v; want %s", playing.Set, playing.None, studio.DefaultAnimation)
 	}
 
 	// The animation's samples are read off the thread that draws.
@@ -785,7 +786,7 @@ func animated(t *testing.T, application *App) {
 	for {
 		application.Step()
 
-		if _, _, _, ok := playing.body.Playing(); ok && len(playing.samples) > 0 && len(playing.reading) == 0 {
+		if playing.Playing() && !portrait.Reading() {
 			break
 		}
 
@@ -797,19 +798,13 @@ func animated(t *testing.T, application *App) {
 	// An animation that changes a joint moves the portrait. A game whose idle
 	// is a pose, as Europa Universalis 5 stands in bind_pose, of frames that
 	// all hold the same, holds it instead.
-	moving := false
+	moving := playing.Moves()
 
-	for _, samples := range playing.samples {
-		if samples != nil && samples.Frames > 1 && samples.Changes() != 0 {
-			moving = true
-		}
-	}
-
-	before := portrait.viewer.Image()
+	before := portrait.Viewer.Image()
 	time.Sleep(300 * time.Millisecond)
 	application.Step()
 
-	changed := differingPixels(before, portrait.viewer.Image())
+	changed := differingPixels(before, portrait.Viewer.Image())
 
 	switch {
 	case moving && changed == 0:
@@ -819,34 +814,34 @@ func animated(t *testing.T, application *App) {
 	}
 
 	// Paused, it stands still.
-	playing.paused = true
+	playing.Paused = true
 	application.Step()
 
-	paused := portrait.viewer.Image()
+	paused := portrait.Viewer.Image()
 	time.Sleep(100 * time.Millisecond)
 	application.Step()
 
-	if changed := differingPixels(paused, portrait.viewer.Image()); changed != 0 {
+	if changed := differingPixels(paused, portrait.Viewer.Image()); changed != 0 {
 		t.Errorf("%d pixels changed while the animation was paused", changed)
 	}
 
-	playing.paused = false
+	playing.Paused = false
 
 	// Every set can be picked for every sex the portrait can be.
-	if choices := playing.choices(portrait.sex); len(choices) == 0 || choices[0] != (animationChoice{set: defaultAnimation}) {
-		t.Errorf("choices = %v, want %s first", choices, defaultAnimation)
+	if choices := playing.Choices(portrait.Sex); len(choices) == 0 || choices[0] != (studio.Choice{Set: studio.DefaultAnimation}) {
+		t.Errorf("choices = %v, want %s first", choices, studio.DefaultAnimation)
 	}
 
-	playing.none = true
-	playing.restart(portrait.sex)
+	playing.None = true
+	playing.Restart(portrait.Sex)
 	application.Step()
 
-	if _, _, _, ok := playing.body.Playing(); ok {
+	if playing.Playing() {
 		t.Error("the body plays something with no animation picked")
 	}
 
-	playing.none = false
-	playing.restart(portrait.sex)
+	playing.None = false
+	playing.Restart(portrait.Sex)
 	application.Step()
 }
 
@@ -958,11 +953,11 @@ func TestAnimationProps(t *testing.T) {
 	application.state.welcome = false
 
 	p := application.portrait
-	playing := &p.animation
+	playing := &p.Animation
 
-	cases := animationProps[p.data.Game]
+	cases := animationProps[p.Data.Game]
 	if len(cases) == 0 {
-		t.Skipf("%v's animations hold no props", p.data.Game)
+		t.Skipf("%v's animations hold no props", p.Data.Game)
 	}
 
 	settle := func() {
@@ -972,7 +967,7 @@ func TestAnimationProps(t *testing.T) {
 		for time.Now().Before(deadline) {
 			application.Step()
 
-			if !p.rebuilding && !p.character.partsChanged && len(p.missingProps()) == 0 && len(p.props) == len(p.wantedProps) {
+			if !p.rebuilding && !p.character.partsChanged && p.PropsHung() {
 				return
 			}
 		}
@@ -981,45 +976,45 @@ func TestAnimationProps(t *testing.T) {
 	}
 
 	for _, test := range cases {
-		playing.chosen, playing.variant = "idle", test.variant
-		playing.restart(p.sex)
+		playing.Set, playing.Variant = "idle", test.variant
+		playing.Restart(p.Sex)
 		settle()
 
-		if len(p.props) != 1 {
-			t.Fatalf("%s holds %d props, want 1", test.variant, len(p.props))
+		if len(p.Props) != 1 {
+			t.Fatalf("%s holds %d props, want 1", test.variant, len(p.Props))
 		}
 
-		prop := p.props[0]
-		if (test.entity != "" && prop.Entity != test.entity) || !strings.HasPrefix(prop.Joint, test.joint) || !prop.model.Hanging() {
-			t.Errorf("%s holds %s from %s, hanging %v; want %s from %s", test.variant, prop.Entity, prop.Joint, prop.model.Hanging(), test.entity, test.joint)
+		prop := p.Props[0]
+		if (test.entity != "" && prop.Entity != test.entity) || !strings.HasPrefix(prop.Joint, test.joint) || !prop.Model.Hanging() {
+			t.Errorf("%s holds %s from %s, hanging %v; want %s from %s", test.variant, prop.Entity, prop.Joint, prop.Model.Hanging(), test.entity, test.joint)
 		}
 
-		if models := p.models(); len(models) != 3 || models[2] != prop.model {
+		if models := p.Models(); len(models) != 3 || models[2] != prop.Model {
 			t.Errorf("%s: the portrait is drawn with %d models, want the prop among them", test.variant, len(models))
 		}
 	}
 
-	playing.variant = ""
-	playing.restart(p.sex)
+	playing.Variant = ""
+	playing.Restart(p.Sex)
 	settle()
 
-	if len(p.props) != 0 || len(p.models()) != 2 {
-		t.Errorf("the default of idle holds %d props", len(p.props))
+	if len(p.Props) != 0 || len(p.Models()) != 2 {
+		t.Errorf("the default of idle holds %d props", len(p.Props))
 	}
 
-	if p.data.Game == game.CrusaderKings3 {
+	if p.Data.Game == game.CrusaderKings3 {
 		for _, variant := range []string{"", "idle"} {
-			playing.chosen, playing.variant = "chancellor", variant
-			playing.restart(p.sex)
+			playing.Set, playing.Variant = "chancellor", variant
+			playing.Restart(p.Sex)
 			settle()
 
-			if len(p.props) != 1 || p.props[0].Entity != "portrait_prop_western_scroll_01_entity" {
-				t.Errorf("chancellor %q holds %+v, want the scroll written beside its default", variant, p.props)
+			if len(p.Props) != 1 || p.Props[0].Entity != "portrait_prop_western_scroll_01_entity" {
+				t.Errorf("chancellor %q holds %+v, want the scroll written beside its default", variant, p.Props)
 			}
 		}
 
-		playing.chosen, playing.variant = "idle", ""
-		playing.restart(p.sex)
+		playing.Set, playing.Variant = "idle", ""
+		playing.Restart(p.Sex)
 		settle()
 	}
 
@@ -1032,9 +1027,9 @@ func TestAnimationProps(t *testing.T) {
 		}
 	}
 
-	if p.data.Game != game.Victoria3 {
+	if p.Data.Game != game.Victoria3 {
 		if prop != nil {
-			t.Errorf("%v has a props gene, which only Victoria 3 is known to have", p.data.Game)
+			t.Errorf("%v has a props gene, which only Victoria 3 is known to have", p.Data.Game)
 		}
 
 		return
@@ -1049,24 +1044,24 @@ func TestAnimationProps(t *testing.T) {
 	p.character.partsChanged = true
 	settle()
 
-	if len(p.props) != 1 || p.props[0].Entity != "prop_walkingcane_entity" || p.props[0].Joint != "bn_r_prop" {
-		t.Errorf("a cane picked holds %+v, want the cane from the right hand", p.props)
+	if len(p.Props) != 1 || p.Props[0].Entity != "prop_walkingcane_entity" || p.Props[0].Joint != "bn_r_prop" {
+		t.Errorf("a cane picked holds %+v, want the cane from the right hand", p.Props)
 	}
 
 	// An animation's prop is held beside the one the DNA picks, as the game
 	// holds them.
-	playing.variant = cases[0].variant
-	playing.restart(p.sex)
+	playing.Variant = cases[0].variant
+	playing.Restart(p.Sex)
 	settle()
 
 	held := []string{}
-	for _, hung := range p.props {
+	for _, hung := range p.Props {
 		held = append(held, hung.Entity)
 	}
 
 	slices.Sort(held)
 
-	if !slices.Equal(held, []string{cases[0].entity, "prop_walkingcane_entity"}) || len(p.models()) != 4 {
+	if !slices.Equal(held, []string{cases[0].entity, "prop_walkingcane_entity"}) || len(p.Models()) != 4 {
 		t.Errorf("with %s played and a cane picked, the portrait holds %v, want both", cases[0].variant, held)
 	}
 }
@@ -1112,27 +1107,27 @@ func TestLooksDressThePortrait(t *testing.T) {
 	application.state.welcome = false
 
 	portrait := application.portrait
-	portrait.figure = true
-	portrait.frameFigure()
+	portrait.Figure = true
+	portrait.FrameFigure()
 	waitForRebuild(t, application)
 
-	bare := portrait.viewer.Image()
+	bare := portrait.Viewer.Image()
 
 	// Dressing is a later step of making a character, and off to begin with.
-	if portrait.character.Looks.Dressed || len(portrait.bodyParts) > 0 {
-		t.Errorf("before it is turned on, the portrait is dressed in %v", portrait.bodyParts)
+	if portrait.character.Looks.Dressed || len(portrait.BodyParts) > 0 {
+		t.Errorf("before it is turned on, the portrait is dressed in %v", portrait.BodyParts)
 	}
 
 	// Victoria 3 and Europa Universalis 5 give their clothes a fallback;
 	// Crusader Kings 3's clothes are those of its ruler designer, a single
 	// look without one.
-	clothes, ok := portrait.data.Modifiers.Get("clothes")
+	clothes, ok := portrait.Data.Modifiers.Get("clothes")
 	if !ok {
 		t.Fatal("the game has no clothes")
 	}
 
-	if clothes.Fallback == "" && portrait.data.Game != game.CrusaderKings3 {
-		t.Errorf("%v's clothes have no fallback", portrait.data.Game)
+	if clothes.Fallback == "" && portrait.Data.Game != game.CrusaderKings3 {
+		t.Errorf("%v's clothes have no fallback", portrait.Data.Game)
 	}
 
 	dress := func(look string) {
@@ -1146,8 +1141,8 @@ func TestLooksDressThePortrait(t *testing.T) {
 
 	// Crusader Kings 3 dresses the legs by a group of their own, legwear,
 	// which the looks dress in whatever the clothes are.
-	undressed := slices.Clone(portrait.bodyParts)
-	if len(undressed) > 0 && portrait.data.Game != game.CrusaderKings3 {
+	undressed := slices.Clone(portrait.BodyParts)
+	if len(undressed) > 0 && portrait.Data.Game != game.CrusaderKings3 {
 		t.Errorf("with no clothes picked, the body is drawn with %v", undressed)
 	}
 
@@ -1159,10 +1154,10 @@ func TestLooksDressThePortrait(t *testing.T) {
 
 	if clothes.Fallback != "" {
 		dress(clothes.Fallback)
-		fallback = slices.Clone(portrait.bodyParts)
+		fallback = slices.Clone(portrait.BodyParts)
 
 		if len(fallback) > 0 {
-			if changed := differingPixels(bare, portrait.viewer.Image()); changed < 1000 {
+			if changed := differingPixels(bare, portrait.Viewer.Image()); changed < 1000 {
 				t.Errorf("in the fallback %s, %d pixels changed", clothes.Fallback, changed)
 			}
 		}
@@ -1178,7 +1173,7 @@ func TestLooksDressThePortrait(t *testing.T) {
 
 		dress(modifier.Name)
 
-		if len(portrait.bodyParts) > 0 && !slices.Equal(portrait.bodyParts, fallback) {
+		if len(portrait.BodyParts) > 0 && !slices.Equal(portrait.BodyParts, fallback) {
 			return
 		}
 
@@ -1224,33 +1219,33 @@ func TestLooksLayAWound(t *testing.T) {
 	}
 
 	waitForRebuild(t, application)
-	bare := portrait.viewer.Image()
+	bare := portrait.Viewer.Image()
 
-	laid := len(portrait.character.decals(portrait.data.Textures))
+	laid := len(portrait.Decals(portrait.character.Character))
 
 	portrait.character.Looks.Dressed = true
 	portrait.character.Looks.Pick("special_decals", wound)
 	portrait.character.redress()
 	waitForRebuild(t, application)
 
-	if got := len(portrait.character.decals(portrait.data.Textures)); got <= laid {
+	if got := len(portrait.Decals(portrait.character.Character)); got <= laid {
 		t.Errorf("dressed in %s, %d decals are laid, want more than the %d of the DNA", wound, got, laid)
 	}
 
 	// The decals the modifier adds are laid after the DNA's own, with the
 	// textures they name.
-	for _, decal := range portrait.character.decals(portrait.data.Textures)[laid:] {
+	for _, decal := range portrait.Decals(portrait.character.Character)[laid:] {
 		if decal.Diffuse == nil {
 			t.Errorf("a decal of %s is laid without its texture", wound)
 		}
 	}
 
-	if changed := differingPixels(bare, portrait.viewer.Image()); changed < 200 {
+	if changed := differingPixels(bare, portrait.Viewer.Image()); changed < 200 {
 		t.Errorf("dressed in %s, %d pixels changed", wound, changed)
 	}
 
 	if dir := os.Getenv("PDX_SHOTS_DIR"); dir != "" {
-		if err := writePNG(filepath.Join(dir, "wound.png"), portrait.viewer.Image()); err != nil {
+		if err := writePNG(filepath.Join(dir, "wound.png"), portrait.Viewer.Image()); err != nil {
 			t.Error(err)
 		}
 	}
@@ -1284,12 +1279,12 @@ func TestRangesOfSpecialGenesPick(t *testing.T) {
 
 	for _, element := range clothes.Modifiers {
 		for _, change := range element.Genes {
-			_, special := portrait.data.Genes.SpecialAccessoryGenes.Get(change.Gene)
+			_, special := portrait.Data.Genes.SpecialAccessoryGenes.Get(change.Gene)
 			if !special || change.Range != database.Some(genes.Range{Min: 0, Max: 1}) {
 				continue
 			}
 
-			template, picks := rangePicks(portrait.data.Genes, change, genes.Male)
+			template, picks := rangePicks(portrait.Data.Genes, change, genes.Male)
 			if template == nil {
 				t.Errorf("%s: the %s template %s is not found", element.Name, change.Gene, change.Template)
 

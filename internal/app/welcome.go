@@ -202,7 +202,7 @@ func (a *App) welcomeWindow() {
 
 	ethnicities, characters, folder := 0, 0, genes.FolderDNA.Path
 	if ready {
-		ethnicities, characters, folder = p.data.Ethnicities.Len(), p.data.Characters.Len(), p.characterFolder
+		ethnicities, characters, folder = p.Data.Ethnicities.Len(), p.Data.Characters.Len(), p.characterFolder
 	}
 
 	if choice(gui.Iconed(gui.IconGroups, "From an Ethnicity"), fmt.Sprintf("One of the %d ethnicities in common/ethnicities, at its likeliest look.", ethnicities), width) {
@@ -262,7 +262,7 @@ func (a *App) welcomeWindow() {
 		imgui.TextDisabled("Reading the game's files...")
 
 	default:
-		imgui.TextDisabled(fmt.Sprintf("Read %d genes, %d ethnicities and %d characters", p.character.listed(), p.data.Ethnicities.Len(), p.data.Characters.Len()))
+		imgui.TextDisabled(fmt.Sprintf("Read %d genes, %d ethnicities and %d characters", p.character.listed(), p.Data.Ethnicities.Len(), p.Data.Characters.Len()))
 
 		if len(p.diagnostics) > 0 {
 			imgui.SameLine()
@@ -337,7 +337,7 @@ func (a *App) openPicker(kind pickerKind) {
 	p := a.portrait
 
 	a.state.welcome = false
-	a.state.picker = picker{open: true, kind: kind, sex: p.sex, before: p.basis, beforeDNA: p.character.DNA(), beforeSex: p.sex, beforeLoaded: true}
+	a.state.picker = picker{open: true, kind: kind, sex: p.Sex, before: p.basis, beforeDNA: p.character.DNA(), beforeSex: p.Sex, beforeLoaded: true}
 }
 
 // pickables are what the picker lists, by the keys the game defines them
@@ -349,9 +349,9 @@ func (a *App) pickables() []string {
 	var keys []string
 
 	if a.state.picker.kind == pickEthnicities {
-		keys = p.data.Ethnicities.Keys()
+		keys = p.Data.Ethnicities.Keys()
 	} else {
-		keys = p.data.Characters.Keys()
+		keys = p.Data.Characters.Keys()
 	}
 
 	slices.Sort(keys)
@@ -465,19 +465,19 @@ func (a *App) pick(key string) {
 	state.picked = key
 
 	if state.kind == pickEthnicities {
-		ethnicity, err := genes.Flatten(p.data.Ethnicities, key)
+		ethnicity, err := genes.Flatten(p.Data.Ethnicities, key)
 		if err != nil {
 			a.setStatus("Ethnicity %s could not be read: %v", key, err)
 
 			return
 		}
 
-		a.start(basis{kind: basisEthnicity, key: key, ethnicity: ethnicity}, p.data.Genes.Preview(ethnicity, genes.PreviewLikeliest), state.sex)
+		a.start(basis{kind: basisEthnicity, key: key, ethnicity: ethnicity}, p.Data.Genes.Preview(ethnicity, genes.PreviewLikeliest), state.sex)
 
 		return
 	}
 
-	dna, ok := p.data.Characters.Get(key)
+	dna, ok := p.Data.Characters.Get(key)
 	if !ok {
 		return
 	}
@@ -512,13 +512,13 @@ func (a *App) pickerPreview() {
 	case !p.loaded() || p.loading || p.rebuilding:
 		emptyBox(box, "Loading the portrait...")
 	default:
-		width, height := p.viewer.Size()
+		width, height := p.Viewer.Size()
 		scale := min(box.X/float32(width), box.Y/float32(height))
 		shown := imgui.Vec2{X: float32(width) * scale, Y: float32(height) * scale}
 		top := imgui.CursorPosY()
 
 		imgui.SetCursorPosX(imgui.CursorPosX() + (box.X-shown.X)/2)
-		a.window.Backend().DrawImageRenderTexture(p.viewer.Target(), shown, true, false)
+		a.window.Backend().DrawImageRenderTexture(p.Viewer.Target(), shown, true, false)
 
 		// The box is taken up as the placeholders take it, spacing and all,
 		// so that what is below it stays where it is when the picture comes.
@@ -598,12 +598,12 @@ func (a *App) closePicker(back bool) {
 func (a *App) fromScratch() {
 	p := a.portrait
 
-	dna, ethnicity, diagnostics := p.data.Scratch()
+	dna, ethnicity, diagnostics := p.Data.Scratch()
 	if len(diagnostics) > 0 {
 		a.setStatus("%s could not be read: %s", portraits.TemplateEthnicity, diagnostics[0].Message)
 	}
 
-	a.start(basis{kind: basisScratch, key: portraits.TemplateEthnicity, ethnicity: ethnicity}, dna, p.sex)
+	a.start(basis{kind: basisScratch, key: portraits.TemplateEthnicity, ethnicity: ethnicity}, dna, p.Sex)
 }
 
 // emptyBox fills a box with a dimmed line in its middle, saying why there is

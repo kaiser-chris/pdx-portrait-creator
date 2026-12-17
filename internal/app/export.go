@@ -9,8 +9,6 @@ import (
 	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
-
-	"github.com/kaiser-chris/pdx-asset-go/render"
 )
 
 // Exporting draws the portrait into a picture of the desktop's resolution and
@@ -136,9 +134,9 @@ func (a *App) drawExport() {
 
 	var picture *image.RGBA
 	if request.view.front {
-		picture = p.drawFront(width, height, request.background)
+		picture = p.Front(width, height, request.background)
 	} else {
-		picture = p.drawCurrent(width, height, request.background)
+		picture = p.Picture(width, height, request.background)
 	}
 
 	a.rememberExportFolder(filepath.Dir(request.file))
@@ -191,160 +189,6 @@ func desktopResolution() (width, height int32) {
 	}
 
 	return width, height
-}
-
-// drawCurrent draws the portrait as the panel shows it, into a picture of a
-// size of its own. The camera sees as much from top to bottom as in the
-// panel, and as far to the sides as the picture's shape lets it.
-func (p *portrait) drawCurrent(width, height int32, background rl.Color) *image.RGBA {
-	viewer := p.viewer
-	kept := viewer.Background
-
-	defer func() { viewer.Background = kept }()
-
-	viewer.Resize(width, height)
-	viewer.Background = background
-	viewer.Draw(p.models()...)
-
-	return viewer.Image()
-}
-
-// drawFront draws the whole character from straight in front, in a viewer of
-// its own so that the panel's view is left as it is.
-//
-// No box says where the character reaches once it is posed and wearing its
-// props, so the camera is fitted to what it actually draws: the character's
-// outline is drawn small, and the camera moved and zoomed until the outline
-// fills the picture, with a margin, and touches none of its edges.
-func (p *portrait) drawFront(width, height int32, background rl.Color) *image.RGBA {
-	models := p.models()
-
-	box := p.figureBox()
-	viewer := p.renderer.NewViewer(1, 1)
-
-	defer viewer.Unload()
-
-	viewer.Look = p.viewer.Look
-	viewer.FieldOfView = 0
-	viewer.Frame(box[0], box[1])
-	viewer.Reset()
-
-	fitFront(viewer, models, probeSize(width, height))
-
-	viewer.Resize(width, height)
-	viewer.Background = background
-	viewer.Draw(models...)
-
-	return viewer.Image()
-}
-
-// The fitting of the front view: how much of the picture the character
-// fills, along whichever side it reaches furthest on, the longest side of
-// the outline drawn to fit it by, and how many times at most it is drawn.
-const (
-	frontFill      = 0.9
-	probeLongest   = 640
-	maxFrontProbes = 8
-)
-
-// probeSize is the size the outline is drawn at: the shape of the picture,
-// no larger than probeLongest.
-func probeSize(width, height int32) [2]int32 {
-	scale := min(float64(probeLongest)/float64(max(width, height, 1)), 1)
-
-	return [2]int32{max(int32(float64(width)*scale+0.5), 1), max(int32(float64(height)*scale+0.5), 1)}
-}
-
-// fitFront moves and zooms the camera of a viewer until the outline of the
-// models fills frontFill of the picture and touches none of its edges.
-//
-// The outline is drawn without the lighting, whose shadows and ambient
-// occlusion change nothing of where the character is and take time, over a
-// transparent background, so that whatever is not transparent is the
-// character.
-func fitFront(viewer *render.Viewer, models []*render.Model, size [2]int32) {
-	look := viewer.Look
-	defer func() { viewer.Look, viewer.Background = look, rl.Blank }()
-
-	viewer.Look.Lighting = nil
-	viewer.Background = rl.Blank
-	viewer.Resize(size[0], size[1])
-
-	for range maxFrontProbes {
-		viewer.Draw(models...)
-
-		bounds, ok := opaqueBounds(viewer.Image())
-		if !ok {
-			return
-		}
-
-		// Cut off at an edge: how far it reaches beyond is unknown, so the
-		// camera backs away and looks again.
-		if touchesEdge(bounds, size) {
-			viewer.Zoom(0.5)
-
-			continue
-		}
-
-		right, down, zoom := frontCorrection(bounds, size)
-		if right == 0 && down == 0 && zoom > 0.99 && zoom < 1.01 {
-			return
-		}
-
-		perPixel := viewer.UnitsPerPixel()
-		viewer.Pan(right*perPixel, -down*perPixel)
-		viewer.Zoom(zoom)
-	}
-}
-
-// frontCorrection is how far the middle of an outline lies from the middle
-// of a picture, in pixels right and down, and how much larger it has to be
-// drawn to fill frontFill of the picture.
-func frontCorrection(bounds image.Rectangle, size [2]int32) (right, down, zoom float64) {
-	right = float64(bounds.Min.X+bounds.Max.X)/2 - float64(size[0])/2
-	down = float64(bounds.Min.Y+bounds.Max.Y)/2 - float64(size[1])/2
-
-	filled := max(float64(bounds.Dx())/float64(size[0]), float64(bounds.Dy())/float64(size[1]))
-
-	// Within half a pixel the outline is as near the middle as it can be.
-	if right > -0.5 && right < 0.5 {
-		right = 0
-	}
-
-	if down > -0.5 && down < 0.5 {
-		down = 0
-	}
-
-	return right, down, frontFill / filled
-}
-
-// touchesEdge reports whether an outline reaches an edge of a picture.
-func touchesEdge(bounds image.Rectangle, size [2]int32) bool {
-	return bounds.Min.X <= 0 || bounds.Min.Y <= 0 || bounds.Max.X >= int(size[0]) || bounds.Max.Y >= int(size[1])
-}
-
-// opaqueThreshold is the least alpha a pixel counts as drawn with, which
-// leaves out the faintest edges of what is translucent.
-const opaqueThreshold = 8
-
-// opaqueBounds is the smallest rectangle holding every pixel of a picture
-// that is not transparent, and whether there is any.
-func opaqueBounds(picture *image.RGBA) (image.Rectangle, bool) {
-	bounds := picture.Bounds()
-	found := image.Rectangle{Min: bounds.Max, Max: bounds.Min}
-
-	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
-		for x := bounds.Min.X; x < bounds.Max.X; x++ {
-			if picture.RGBAAt(x, y).A < opaqueThreshold {
-				continue
-			}
-
-			found.Min.X, found.Min.Y = min(found.Min.X, x), min(found.Min.Y, y)
-			found.Max.X, found.Max.Y = max(found.Max.X, x+1), max(found.Max.Y, y+1)
-		}
-	}
-
-	return found, !found.Empty()
 }
 
 func writeExportPNG(path string, picture image.Image) error {

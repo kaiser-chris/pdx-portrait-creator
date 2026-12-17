@@ -71,7 +71,7 @@ func TestPortraitModifierProject(t *testing.T) {
 		t.Fatal("in a project, its windows are not the ones drawn")
 	}
 
-	if !portrait.figure {
+	if !portrait.Figure {
 		t.Error("a project frames the face, want the whole figure")
 	}
 
@@ -118,7 +118,7 @@ func TestPortraitModifierProject(t *testing.T) {
 		t.Errorf("the base wears %v, want %v", got, want)
 	}
 
-	worn := slices.Clone(portrait.bodyParts)
+	worn := slices.Clone(portrait.BodyParts)
 	if len(worn) == 0 {
 		t.Errorf("in %s, the body is drawn with nothing", element)
 	}
@@ -162,7 +162,7 @@ func TestPortraitModifierProject(t *testing.T) {
 	portrait.character.redress()
 	waitForRebuild(t, application)
 
-	if original, _ := portrait.data.Modifiers.Get("clothes"); len(original.Modifiers[at].Genes) == len(group.Modifiers[at].Genes) && len(original.Modifiers[at].Genes) > 1 {
+	if original, _ := portrait.Data.Modifiers.Get("clothes"); len(original.Modifiers[at].Genes) == len(group.Modifiers[at].Genes) && len(original.Modifiers[at].Genes) > 1 {
 		t.Error("the game's clothes were changed along with the project's")
 	}
 
@@ -212,7 +212,7 @@ func TestPortraitModifierProject(t *testing.T) {
 		t.Error("back in making a character, the character panel is not the one drawn")
 	}
 
-	if portrait.figure {
+	if portrait.Figure {
 		t.Error("back in making a character, the whole figure is framed, want the face it had")
 	}
 
@@ -220,8 +220,8 @@ func TestPortraitModifierProject(t *testing.T) {
 		t.Errorf("the portrait is %v wide, want the %v it was before the project", preview.Size().X, wide)
 	}
 
-	if portrait.character.Looks.Dressed || len(portrait.bodyParts) > 0 {
-		t.Errorf("back in making a character, it is dressed in %v", portrait.bodyParts)
+	if portrait.character.Looks.Dressed || len(portrait.BodyParts) > 0 {
+		t.Errorf("back in making a character, it is dressed in %v", portrait.BodyParts)
 	}
 }
 

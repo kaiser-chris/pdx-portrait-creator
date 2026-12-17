@@ -300,7 +300,7 @@ func (a *App) strengthRows(group *genes.ModifierGroup, l *characters.Looks) {
 
 		switch change.Kind {
 		case "accessory":
-			template, picks := rangePicks(p.data.Genes, change, c.Sex)
+			template, picks := rangePicks(p.Data.Genes, change, c.Sex)
 			if len(picks) < 2 {
 				break
 			}

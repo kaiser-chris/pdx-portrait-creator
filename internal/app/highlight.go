@@ -3,8 +3,7 @@ package app
 import (
 	"fmt"
 
-	"github.com/kaiser-chris/pdx-asset-go/render"
-	characters "github.com/kaiser-chris/pdx-parser-go/character"
+	"github.com/kaiser-chris/pdx-asset-go/studio"
 )
 
 // Pointing at a gene in the character panel highlights the part of the
@@ -45,14 +44,7 @@ type highlighting struct {
 	since          int
 
 	// measured are the measurements kept, by what was measured.
-	measured map[string]measurement
-}
-
-// measurement is how far a gene moves the vertices of the body and of the
-// head, and the furthest it moves any.
-type measurement struct {
-	body, head [][]float32
-	furthest   float32
+	measured map[string]studio.Movement
 }
 
 // point says what the panel points at this frame: the genes, by their keys,
@@ -91,8 +83,7 @@ func (h *highlighting) update(p *portrait) {
 		h.pending, h.since = "", 0
 
 		if h.shown != "" {
-			p.body.Highlight(nil, 0)
-			p.head.Highlight(nil, 0)
+			p.Highlight(nil)
 			h.shown = ""
 		}
 
@@ -114,42 +105,15 @@ func (h *highlighting) update(p *portrait) {
 
 	found, ok := h.measured[key]
 	if !ok {
-		found = measure(p, keys)
+		found = p.Measure(p.character.Character, keys)
 
 		if h.measured == nil {
-			h.measured = map[string]measurement{}
+			h.measured = map[string]studio.Movement{}
 		}
 
 		h.measured[key] = found
 	}
 
-	p.body.Highlight(found.body, found.furthest)
-	p.head.Highlight(found.head, found.furthest)
+	p.Highlight(&found)
 	h.shown = key
-}
-
-// measure morphs the portrait with genes at their weakest and their
-// strongest, and measures how far each vertex moved between the two. The
-// body is morphed before the head, which follows the joints of the body as
-// it is posed. The portrait is morphed back as the character has it.
-func measure(p *portrait, keys []string) measurement {
-	weakest := p.character.AttributesWith(keys, 0)
-	strongest := p.character.AttributesWith(keys, characters.MaxValue)
-
-	p.body.Morph(weakest)
-	p.head.Morph(weakest)
-	bodyBefore, headBefore := p.body.Snapshot(), p.head.Snapshot()
-
-	p.body.Morph(strongest)
-	p.head.Morph(strongest)
-	bodyAfter, headAfter := p.body.Snapshot(), p.head.Snapshot()
-
-	current := p.character.Attributes()
-	p.body.Morph(current)
-	p.head.Morph(current)
-
-	body, bodyFurthest := render.Movement(bodyBefore, bodyAfter)
-	head, headFurthest := render.Movement(headBefore, headAfter)
-
-	return measurement{body: body, head: head, furthest: max(bodyFurthest, headFurthest)}
 }

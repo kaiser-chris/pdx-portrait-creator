@@ -130,9 +130,9 @@ func TestSavingDNA(t *testing.T) {
 
 	// Victoria 3's Lincoln, or the first character of a game without him,
 	// and the gene of the nose the game has.
-	character, noseGene := "dna_abraham_lincoln", installedOf(p.data.Game).nose
-	if !p.data.Characters.Has(character) {
-		keys := p.data.Characters.Keys()
+	character, noseGene := "dna_abraham_lincoln", installedOf(p.Data.Game).nose
+	if !p.Data.Characters.Has(character) {
+		keys := p.Data.Characters.Keys()
 		slices.Sort(keys)
 		character = keys[0]
 	}
@@ -143,7 +143,7 @@ func TestSavingDNA(t *testing.T) {
 	application.closePicker(true)
 	application.state.welcome = false
 
-	original, _ := p.data.Characters.Get(character)
+	original, _ := p.Data.Characters.Get(character)
 
 	if p.basis.identifier != character || p.basis.file == nil || !within(game, p.basis.file.path) {
 		t.Fatalf("basis %+v, want the character's identifier and its file in the game", p.basis)
@@ -235,7 +235,7 @@ func TestSavingDNA(t *testing.T) {
 		t.Fatalf("above the definition:\n%s\nwant the comment kept by hand and the strings of two saves", before)
 	}
 
-	fromString, problems := p.data.Genes.ReadString(strings.TrimPrefix(comments[2], "# "))
+	fromString, problems := p.Data.Genes.ReadString(strings.TrimPrefix(comments[2], "# "))
 	if nose, _ := fromString.Gene(noseGene); len(problems) > 0 || nose.Dominant.Value != 30 {
 		t.Errorf("the string above the definition reads as a nose of %+v, %v; want 30", nose, problems)
 	}
@@ -279,20 +279,20 @@ func TestSavingDNA(t *testing.T) {
 
 	// The welcome screen finds each of the three on the clipboard; started
 	// from the persistent DNA, the portrait is as it was and has its key.
-	if found := readPasted(copied, p.data.Genes); found.kind != pastedDefinition || found.key != character+"_young" {
+	if found := readPasted(copied, p.Data.Genes); found.kind != pastedDefinition || found.key != character+"_young" {
 		t.Errorf("the script is found as %+v", found)
 	}
 
 	application.copyDNAString()
 
-	if found := readPasted(rl.GetClipboardText(), p.data.Genes); found.kind != pastedString || !found.usable() {
+	if found := readPasted(rl.GetClipboardText(), p.Data.Genes); found.kind != pastedString || !found.usable() {
 		t.Errorf("the DNA string is found as %+v", found)
 	}
 
 	application.copyPersistentDNA()
 
-	found := readPasted(rl.GetClipboardText(), p.data.Genes)
-	if found.kind != pastedPersistent || found.key != character+"_young" || found.dna.Sex != p.sex.String() {
+	found := readPasted(rl.GetClipboardText(), p.Data.Genes)
+	if found.kind != pastedPersistent || found.key != character+"_young" || found.dna.Sex != p.Sex.String() {
 		t.Fatalf("the persistent DNA is found as %+v", found)
 	}
 
@@ -309,7 +309,7 @@ func TestSavingDNA(t *testing.T) {
 	}
 
 	// The picker lists what was saved.
-	if _, ok := p.data.Characters.Get(character + "_young"); !ok {
+	if _, ok := p.Data.Characters.Get(character + "_young"); !ok {
 		t.Error("the saved DNA is not among the characters")
 	}
 

@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/AllenDang/cimgui-go/imgui"
+
+	"github.com/kaiser-chris/pdx-asset-go/studio"
 )
 
 // player plays a user to the application through its input seam: where the
@@ -114,7 +116,7 @@ func TestSearchTheStagingLists(t *testing.T) {
 
 	p := application.portrait
 
-	cameras := p.staging.cameraKeys()
+	cameras := p.Staging.CameraKeys()
 	if len(cameras) == 0 {
 		t.Skip("the game has no cameras")
 	}
@@ -122,33 +124,33 @@ func TestSearchTheStagingLists(t *testing.T) {
 	wanted := cameras[len(cameras)/2]
 	user.search(t, "##camera", wanted)
 
-	if first := cameras[matching(cameras, wanted)[0]]; p.staging.camera != first {
-		t.Errorf("searching the cameras for %s picked %q, want %s", wanted, p.staging.camera, first)
+	if first := cameras[matching(cameras, wanted)[0]]; p.Staging.Camera != first {
+		t.Errorf("searching the cameras for %s picked %q, want %s", wanted, p.Staging.Camera, first)
 	}
 
-	var variant animationChoice
+	var variant studio.Choice
 
-	for _, choice := range p.animation.choices(p.sex) {
-		if choice.variant != "" {
+	for _, choice := range p.Animation.Choices(p.Sex) {
+		if choice.Variant != "" {
 			variant = choice
 
 			break
 		}
 	}
 
-	if variant.variant == "" {
+	if variant.Variant == "" {
 		return
 	}
 
 	var labels []string
-	for _, choice := range p.animation.choices(p.sex) {
-		labels = append(labels, choice.label())
+	for _, choice := range p.Animation.Choices(p.Sex) {
+		labels = append(labels, choice.Label())
 	}
 
-	user.search(t, "##animation", variant.variant)
+	user.search(t, "##animation", variant.Variant)
 
-	first := p.animation.choices(p.sex)[matching(labels, variant.variant)[0]]
-	if p.animation.none || p.animation.chosen != first.set || p.animation.variant != first.variant {
-		t.Errorf("searching the animations for %s plays %s / %s, want %s", variant.variant, p.animation.chosen, p.animation.variant, first.label())
+	first := p.Animation.Choices(p.Sex)[matching(labels, variant.Variant)[0]]
+	if p.Animation.None || p.Animation.Set != first.Set || p.Animation.Variant != first.Variant {
+		t.Errorf("searching the animations for %s plays %s / %s, want %s", variant.Variant, p.Animation.Set, p.Animation.Variant, first.Label())
 	}
 }

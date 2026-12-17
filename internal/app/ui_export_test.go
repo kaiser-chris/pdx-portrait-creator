@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/kaiser-chris/pdx-asset-go/studio"
 )
 
 // An export of the front view has the whole character in the picture, with a
@@ -50,11 +52,11 @@ func TestExport(t *testing.T) {
 
 	// Close in on the face, so that most of the character is out of the
 	// panel's view.
-	p.frameFace()
-	p.viewer.Zoom(4)
+	p.FrameFace()
+	p.Viewer.Zoom(4)
 	application.Step()
 
-	panelWidth, panelHeight := p.viewer.Size()
+	panelWidth, panelHeight := p.Viewer.Size()
 	width, height := desktopResolution()
 	folder := t.TempDir()
 
@@ -105,7 +107,7 @@ func TestExport(t *testing.T) {
 			t.Errorf("the %s view is %v, want the desktop's %dx%d", name, size, width, height)
 		}
 
-		if afterWidth, afterHeight := p.viewer.Size(); afterWidth != panelWidth || afterHeight != panelHeight {
+		if afterWidth, afterHeight := p.Viewer.Size(); afterWidth != panelWidth || afterHeight != panelHeight {
 			t.Errorf("the panel's picture is %dx%d after the export, want %dx%d", afterWidth, afterHeight, panelWidth, panelHeight)
 		}
 
@@ -114,18 +116,18 @@ func TestExport(t *testing.T) {
 
 	front := export(1, "front")
 
-	bounds, ok := opaqueBounds(front)
+	bounds, ok := studio.Outline(front)
 	size := [2]int32{width, height}
 
 	switch {
 	case !ok:
 		t.Error("the front view is empty")
-	case touchesEdge(bounds, size):
+	case reachesEdge(bounds, size):
 		t.Errorf("the front view's character reaches %v, an edge of %v", bounds, size)
 	default:
 		filled := max(float64(bounds.Dx())/float64(width), float64(bounds.Dy())/float64(height))
-		if filled < frontFill-0.05 || filled > frontFill+0.02 {
-			t.Errorf("the character fills %.2f of the front view, want about %.2f", filled, frontFill)
+		if filled < studio.FrontFill-0.05 || filled > studio.FrontFill+0.02 {
+			t.Errorf("the character fills %.2f of the front view, want about %.2f", filled, studio.FrontFill)
 		}
 	}
 
@@ -133,11 +135,16 @@ func TestExport(t *testing.T) {
 	// picture.
 	current := export(0, "current")
 
-	if bounds, ok := opaqueBounds(current); !ok || !touchesEdge(bounds, size) {
+	if bounds, ok := studio.Outline(current); !ok || !reachesEdge(bounds, size) {
 		t.Errorf("the current view's character reaches %v, want it cut off as the panel shows it", bounds)
 	}
 
 	if application.settings.ExportFolder != folder {
 		t.Errorf("the export folder kept is %q, want %q", application.settings.ExportFolder, folder)
 	}
+}
+
+// reachesEdge reports whether an outline reaches an edge of a picture.
+func reachesEdge(bounds image.Rectangle, size [2]int32) bool {
+	return bounds.Min.X <= 0 || bounds.Min.Y <= 0 || bounds.Max.X >= int(size[0]) || bounds.Max.Y >= int(size[1])
 }

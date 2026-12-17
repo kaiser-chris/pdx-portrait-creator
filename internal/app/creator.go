@@ -8,6 +8,7 @@ import (
 
 	"github.com/AllenDang/cimgui-go/imgui"
 
+	"github.com/kaiser-chris/pdx-asset-go/studio"
 	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 
@@ -86,12 +87,12 @@ func (a *App) previewPanel() {
 		return
 	}
 
-	width, height := p.viewer.Size()
+	width, height := p.Viewer.Size()
 	origin := imgui.CursorScreenPos()
 
 	// The picture is drawn at the size the panel had last frame, which is
 	// what it is shown at too, so that resizing the panel never stretches it.
-	a.window.Backend().DrawImageRenderTexture(p.viewer.Target(), imgui.Vec2{X: float32(width), Y: float32(height)}, true, false)
+	a.window.Backend().DrawImageRenderTexture(p.Viewer.Target(), imgui.Vec2{X: float32(width), Y: float32(height)}, true, false)
 
 	// An invisible button over the picture takes the dragging, and lets the
 	// controls drawn over it after take the clicks meant for them.
@@ -105,24 +106,24 @@ func (a *App) previewPanel() {
 
 	if imgui.IsItemActive() {
 		if imgui.IsMouseDragging(imgui.MouseButtonLeft) {
-			p.viewer.Rotate(float64(delta.X)*turnPerPixel, float64(delta.Y)*turnPerPixel)
+			p.Viewer.Rotate(float64(delta.X)*turnPerPixel, float64(delta.Y)*turnPerPixel)
 		}
 
 		// The right or the middle button moves the view along, as in the
 		// model viewer: what was under the pointer stays under it.
 		if imgui.IsMouseDragging(imgui.MouseButtonRight) || imgui.IsMouseDragging(imgui.MouseButtonMiddle) {
-			perPixel := p.viewer.UnitsPerPixel()
-			p.viewer.Pan(-float64(delta.X)*perPixel, float64(delta.Y)*perPixel)
+			perPixel := p.Viewer.UnitsPerPixel()
+			p.Viewer.Pan(-float64(delta.X)*perPixel, float64(delta.Y)*perPixel)
 		}
 	}
 
 	if imgui.IsItemHovered() {
 		if wheel := io.MouseWheel(); wheel != 0 {
-			p.viewer.Zoom(math.Pow(zoomPerNotch, float64(wheel)))
+			p.Viewer.Zoom(math.Pow(zoomPerNotch, float64(wheel)))
 		}
 
 		if imgui.IsMouseDoubleClicked(imgui.MouseButtonLeft) {
-			p.frame()
+			p.Frame()
 		}
 	}
 
@@ -878,9 +879,10 @@ func (a *App) palettePicker(gene *genes.ColorGene, value *[2]int32, swatch *imag
 
 	// A game that looks its hair colour up from the other side of the
 	// palette has the palette shown the same way round, so that where the
-	// place is marked is the colour the hair is; see grading.hairColour.
+	// place is marked is the colour the hair is; see pdx-asset-go's
+	// Grading.HairColour.
 	from, to := imgui.Vec2{}, imgui.Vec2{X: 1, Y: 1}
-	if gene.Color == "hair" && p.staging.grading.mirroredHair {
+	if gene.Color == "hair" && p.Staging.Grading.MirroredHair {
 		from.X, to.X = 1, 0
 	}
 
@@ -1028,19 +1030,19 @@ func (a *App) hidden() bool {
 func (a *App) viewButtons() {
 	p := a.portrait
 
-	free := p.staging.camera == ""
+	free := p.Staging.Camera == ""
 
 	// Framing the face or the figure lets go of the camera picked.
-	if toggle(labelFace, free && !p.figure) {
-		p.figure, p.staging.camera = false, ""
-		p.frame()
+	if toggle(labelFace, free && !p.Figure) {
+		p.Figure, p.Staging.Camera = false, ""
+		p.Frame()
 	}
 
 	imgui.SameLine()
 
-	if toggle(labelFigure, free && p.figure) {
-		p.figure, p.staging.camera = true, ""
-		p.frame()
+	if toggle(labelFigure, free && p.Figure) {
+		p.Figure, p.Staging.Camera = true, ""
+		p.Frame()
 	}
 }
 
@@ -1084,7 +1086,7 @@ func (a *App) animationControlsWidth() float32 {
 // the folders and their variants for its sex, and stop and start its clock.
 func (a *App) animationControls() {
 	p := a.portrait
-	playing := &p.animation
+	playing := &p.Animation
 
 	imgui.AlignTextToFramePadding()
 	imgui.TextUnformatted(gui.IconAnimation)
@@ -1092,54 +1094,54 @@ func (a *App) animationControls() {
 	imgui.SameLine()
 
 	current := noAnimation
-	if !playing.none {
-		current = animationChoice{set: playing.chosen, variant: playing.variant}.label()
+	if !playing.None {
+		current = studio.Choice{Set: playing.Set, Variant: playing.Variant}.Label()
 	}
 
 	imgui.SetNextItemWidth(gui.Scaled(animationListWidth))
 
 	// None comes first, then every set with its variants indented under it,
 	// which a search shows by their whole labels, set and variant.
-	choices := playing.choices(p.sex)
+	choices := playing.Choices(p.Sex)
 	labels, shown := []string{noAnimation}, []string{noAnimation}
 	at := 0
 
 	for position, choice := range choices {
-		labels = append(labels, choice.label())
+		labels = append(labels, choice.Label())
 
-		if choice.variant == "" {
-			shown = append(shown, choice.label())
+		if choice.Variant == "" {
+			shown = append(shown, choice.Label())
 		} else {
-			shown = append(shown, "    "+choice.variant)
+			shown = append(shown, "    "+choice.Variant)
 		}
 
-		if !playing.none && choice.set == playing.chosen && choice.variant == playing.variant {
+		if !playing.None && choice.Set == playing.Set && choice.Variant == playing.Variant {
 			at = position + 1
 		}
 	}
 
 	if picked, ok := a.searchList("##animation", current, labels, shown, at); ok {
 		if picked == 0 {
-			playing.none = true
+			playing.None = true
 		} else {
 			choice := choices[picked-1]
-			playing.none, playing.chosen, playing.variant = false, choice.set, choice.variant
+			playing.None, playing.Set, playing.Variant = false, choice.Set, choice.Variant
 		}
 
-		playing.restart(p.sex)
+		playing.Restart(p.Sex)
 	}
 
 	imgui.SameLine()
 
 	icon, tip := gui.IconPause, "Pause the animation"
-	if playing.paused {
+	if playing.Paused {
 		icon, tip = gui.IconPlay, "Play the animation"
 	}
 
-	imgui.BeginDisabledV(playing.none)
+	imgui.BeginDisabledV(playing.None)
 
 	if imgui.Button(icon) {
-		playing.paused = !playing.paused
+		playing.Paused = !playing.Paused
 	}
 
 	imgui.EndDisabled()
@@ -1177,8 +1179,8 @@ func (a *App) stagingBar(origin, size imgui.Vec2, margin float32) {
 	imgui.SameLine()
 	imgui.SetNextItemWidth(listWidth)
 
-	if picked, ok := a.searchCombo("##environment", p.staging.environment, noEnvironment, p.staging.environmentKeys()); ok {
-		p.staging.environment, p.staging.chosen = picked, true
+	if picked, ok := a.searchCombo("##environment", p.Staging.Environment, noEnvironment, p.Staging.EnvironmentKeys()); ok {
+		p.Staging.PickEnvironment(picked)
 	}
 
 	imgui.SameLineV(0, gui.Scaled(gapBeforeAnimation))
@@ -1188,8 +1190,8 @@ func (a *App) stagingBar(origin, size imgui.Vec2, margin float32) {
 	imgui.SameLine()
 	imgui.SetNextItemWidth(listWidth)
 
-	if picked, ok := a.searchCombo("##camera", p.staging.camera, noCamera, p.staging.cameraKeys()); ok {
-		p.staging.camera = picked
-		p.frame()
+	if picked, ok := a.searchCombo("##camera", p.Staging.Camera, noCamera, p.Staging.CameraKeys()); ok {
+		p.Staging.Camera = picked
+		p.Frame()
 	}
 }

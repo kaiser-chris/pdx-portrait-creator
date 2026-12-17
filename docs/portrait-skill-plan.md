@@ -60,11 +60,16 @@ goroutines of its own, and which modifier is tried on or edited.
    goroutine. What needs the renderer stays for `studio`: which blend modes
    it knows, the head following and welded to the body, and A Game of
    Thrones' marked decals.
-4. **`studio`.** Uploading, morphing, decals, colours, props, the
-   animations posed by a clock that is given rather than raylib's frame time,
-   the environment, the camera and the grading, framing, and drawing into a
-   picture of any size. Cubemaps and animations can be read on demand or all
-   at once, for a tool that draws one picture and stops.
+4. **`studio`** (pdx-asset-go `studio`). Uploading, morphing, decals,
+   colours, props, the animations posed by a clock that is given rather than
+   raylib's frame time, the environment, the camera and the grading,
+   framing, and drawing into a picture of any size. Cubemaps and animations
+   are read off the thread that draws, or there and then where the studio is
+   `Blocking`, for a tool that draws one picture and stops, which `Update`
+   dresses, colours and morphs a character for at once. Which portrait
+   modifiers an animation gives went to pdx-parser-go's `character`. The
+   creator keeps its interface over it: when to dress, colour and morph, the
+   delay before a highlight, and the export's dialogs.
 5. **Saving.** A DNA as a definition of `common/dna_data` or
    `common/persistent_dna`, a DNA string, and written into a file without
    touching the rest of it. Where it is game specific it goes into
@@ -94,6 +99,9 @@ passing, and moves the creator's tests of what moved into the library.
 ## Open questions
 
 - How long reading a portrait takes, which decides whether the tool needs a
-  cache or a mode that stays running. To be measured once phase 3 is done.
+  cache or a mode that stays running. Measured in phase 4 on a man from
+  scratch: reading takes 0.4 to 0.6 seconds, building and dressing him 0.2
+  to 0.7, and drawing him 0.06, about two seconds a picture at most with the
+  window, so the tool can read everything anew for every command.
 - Whether the tool draws in a hidden window only, which needs a display, or
   also without one.

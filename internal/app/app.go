@@ -175,7 +175,7 @@ func New(options Options) (*App, error) {
 		savePlacement(store.PlacementPath(), application.window.Placement())
 
 		if application.portrait != nil {
-			application.portrait.unload()
+			application.portrait.Unload()
 		}
 
 		application.dockWindowClass.Destroy()

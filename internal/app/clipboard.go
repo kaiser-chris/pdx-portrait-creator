@@ -89,23 +89,23 @@ func (a *App) pollClipboard() pasted {
 	state := &a.state.clipboard
 	p := a.portrait
 
-	if p == nil || p.data.Genes == nil {
+	if p == nil || p.Data.Genes == nil {
 		return pasted{}
 	}
 
-	if time.Since(state.checked) < clipboardCheckEvery && state.genes == p.data.Genes {
+	if time.Since(state.checked) < clipboardCheckEvery && state.genes == p.Data.Genes {
 		return state.pasted
 	}
 
 	state.checked = time.Now()
 
 	text := rl.GetClipboardText()
-	if text == state.text && state.genes == p.data.Genes {
+	if text == state.text && state.genes == p.Data.Genes {
 		return state.pasted
 	}
 
-	state.text, state.genes = text, p.data.Genes
-	state.pasted = readPasted(text, p.data.Genes)
+	state.text, state.genes = text, p.Data.Genes
+	state.pasted = readPasted(text, p.Data.Genes)
 
 	return state.pasted
 }
@@ -218,7 +218,7 @@ func (a *App) fromClipboard() {
 	p := a.portrait
 	from := basis{kind: basisClipboard, key: found.key, identifier: found.key}
 
-	a.start(from, found.dna, sexOf(found.dna.Sex, p.sex))
+	a.start(from, found.dna, sexOf(found.dna.Sex, p.Sex))
 	a.setStatus("Started from the clipboard: %s", found.describe())
 }
 
