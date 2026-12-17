@@ -7,9 +7,9 @@ import (
 	"slices"
 
 	"github.com/AllenDang/cimgui-go/imgui"
+	"github.com/kaiser-chris/pdx-parser-go/game"
 
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/config"
-	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/gui"
 )
 

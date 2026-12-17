@@ -11,6 +11,7 @@ import (
 
 	imgui "github.com/AllenDang/cimgui-go/imgui"
 	rl "github.com/gen2brain/raylib-go/raylib"
+	"github.com/kaiser-chris/pdx-parser-go/game"
 
 	"github.com/kaiser-chris/pdx-parser-go/database"
 	"github.com/kaiser-chris/pdx-parser-go/folders"
@@ -18,7 +19,6 @@ import (
 	"github.com/kaiser-chris/pdx-parser-go/report"
 	"github.com/kaiser-chris/pdx-parser-go/script"
 
-	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/gui"
 )
 

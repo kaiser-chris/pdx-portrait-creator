@@ -1,0 +1,94 @@
+# Plan: a portrait skill for LLM agents
+
+The goal is a skill, in a repository of its own next to the portrait creator,
+with which an agent makes a character's portrait from a description or from
+reference pictures, as pdx-translate lets one translate a mod: the agent makes
+the creative decisions, and a command line tool gives it the context, draws
+what it made, checks it and writes it.
+
+Everything the tool would need is in `internal/app` of the portrait creator
+today, mixed with the interface, where no other module can import it. So the
+first and largest part of the work is to move the portrait itself, everything
+but the interface, into the libraries, where both the creator and the tool use
+it: what follows from the game's files alone into pdx-parser-go, and what
+needs meshes, textures or the GPU into pdx-asset-go.
+
+## Where the code goes
+
+pdx-parser-go is layered from the script language to the games, and stays
+plain Go without a dependency. It gets the rules of how the games use their
+portrait files together:
+
+| Package | What it does | Depends on |
+|---|---|---|
+| `game` | Which game a set of folders is, from how they are laid out. | `folders` |
+| `character` | How the game puts a portrait together, with the game's own default where its files do not say; the catalogue of the genes by category and name; which accessory genes a DNA gives and which are clothes; the parts, props and tags the accessory genes and portrait modifiers draw; later the character as its genes, sex and age, the attributes and decals they set, the portrait modifiers it is dressed in, which of them are drawn and in what order, and why a gene does nothing. | `game`, `genes`, `portrait`, the game packages |
+
+Each game's package also gets the assembly that game itself draws with,
+`DefaultAssembly`. The genes get `DNA.Dominant` and
+`AccessoryGene.TemplatesByIndex`.
+
+pdx-asset-go is layered from the file formats to the GPU, and only `render`
+needs raylib. Two packages are added on top, keeping that rule:
+
+| Package | What it does | Depends on |
+|---|---|---|
+| `portrait` | Plain Go. What a character draws as meshes and textures: the skin's textures and decal textures, the shift of the colours, reading everything a portrait is made from and building its body and head, seated on each other. | `entity`, `model`, `texture`, pdx-parser-go's `character` |
+| `studio` | The portrait on the GPU: its models morphed, posed and dressed, with their props and decals, lit by the game's environments and graded as the game grades them, seen through its cameras or framed on the face or the figure, and drawn into a picture, such as the creator's export. | `portrait`, `render`, `state`, `anim` |
+
+What stays in the creator is the interface: the panels, the dialogs, the
+settings, the project of portrait modifiers, the clipboard, the loading on
+goroutines of its own, and which modifier is tried on or edited.
+
+## Phases
+
+1. **Foundation** (pdx-parser-go). The game, the assembly, the catalogue,
+   which accessory genes a DNA gives and which are clothes, and the parts,
+   props and tags the accessory genes and portrait modifiers draw. The
+   creator uses them; `internal/game` goes.
+2. **The character** (pdx-parser-go `character`, the textures in pdx-asset-go
+   `portrait`). The genes as a character has them, its DNA, the
+   attributes, the decals, the skin override and the colour shift it draws
+   with, dressed in portrait modifiers, the game's rules for which modifiers
+   are drawn and in what order, and why a gene changes nothing. The creator's
+   `character` keeps only what the panel needs beside it.
+3. **Reading a portrait.** Everything a portrait is made from read from a set
+   of folders in one call, and the head and the body built and seated. The
+   creator's load runs it on its goroutine.
+4. **`studio`.** Uploading, morphing, decals, colours, props, the
+   animations posed by a clock that is given rather than raylib's frame time,
+   the environment, the camera and the grading, framing, and drawing into a
+   picture of any size. Cubemaps and animations can be read on demand or all
+   at once, for a tool that draws one picture and stops.
+5. **Saving.** A DNA as a definition of `common/dna_data` or
+   `common/persistent_dna`, a DNA string, and written into a file without
+   touching the rest of it. Where it is game specific it goes into
+   pdx-parser-go's package of that game.
+6. **Release.** Tag pdx-parser-go, then pdx-asset-go requiring it, require
+   both in the creator, check with `GOWORK=off`, release the creator.
+7. **The skill**, `pdx-portrait-skill` next to the creator, laid out like
+   pdx-translate: `cmd/pdx-portrait`, `SKILL.md`, `references/`, wrappers in
+   `scripts/`, release workflow for Windows and Linux. Its first commands:
+   - `settings`: the game and mod folders of this computer, read from the
+     creator's settings where it has them;
+   - `new`: a working file from scratch, an ethnicity, a character of the
+     game or a DNA string;
+   - `show`, `genes`, `ethnicities`: the character and what can be set, in
+     compact text with the catalogue's names;
+   - `set`: a JSON object of changes, checked, the only way to write;
+   - `colour`: the nearest place in the game's palettes to a colour;
+   - `render`: front, three-quarter and profile pictures, beside a reference
+     picture, and contact sheets of a gene or of the ethnicities;
+   - `validate`: unknown genes, templates a sex lacks, genes changed that do
+     nothing at the character's sex and age;
+   - `export`: into a mod, as a DNA string or persistent DNA, or as a PNG.
+
+Every phase leaves both the creator and the library building and their tests
+passing, and moves the creator's tests of what moved into the library.
+
+## Open questions
+
+- How long reading a portrait takes, which decides whether the tool needs a
+  cache or a mode that stays running. To be measured once phase 3 is done.
+- Whether the tool draws in a hidden window only, which needs a display, or
+  also without one.

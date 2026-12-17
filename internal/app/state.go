@@ -3,8 +3,9 @@ package app
 import (
 	"time"
 
+	"github.com/kaiser-chris/pdx-parser-go/game"
+
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/config"
-	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 )
 
 // folderEntry is one row of the settings window's folder table. The settings

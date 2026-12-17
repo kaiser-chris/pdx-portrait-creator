@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 )
 
@@ -119,12 +120,11 @@ type colourGene struct {
 // newCharacter lists the genes of the folders, set as a DNA has them, for a
 // sex. drawable are the attributes that morph the portrait's models.
 func newCharacter(all *genes.Genes, sex genes.Sex, dna *genes.DNA, drawable []string) *character {
-	index := newCatalogue()
 	c := &character{all: all, sex: sex, age: defaultAge}
 	c.setDrawable(drawable)
 
 	for _, gene := range all.ColorGenes.All() {
-		category, name := index.place(gene.Key)
+		category, name := characters.Place(gene.Key)
 		c.colours = append(c.colours, colourGene{gene: gene, category: category, name: name})
 	}
 
@@ -133,23 +133,23 @@ func newCharacter(all *genes.Genes, sex genes.Sex, dna *genes.DNA, drawable []st
 			continue
 		}
 
-		category, name := index.place(gene.Key)
+		category, name := characters.Place(gene.Key)
 		c.morphs = append(c.morphs, morphGene{gene: gene, value: neutralValue, category: category, name: name})
 	}
 
-	for _, gene := range dnaAccessoryGenes(all) {
+	for _, gene := range characters.DNAAccessoryGenes(all) {
 		if len(gene.Templates) == 0 {
 			continue
 		}
 
-		category, name := index.place(gene.Key)
+		category, name := characters.Place(gene.Key)
 
 		c.accessories = append(c.accessories, accessoryGene{
 			gene:      gene,
-			templates: byIndex(gene.Templates),
+			templates: gene.TemplatesByIndex(),
 			category:  category,
 			name:      name,
-			hidden:    hiddenPart(gene) || clothing(all, gene.Key),
+			hidden:    characters.FixedPart(gene) || characters.Clothing(all, gene.Key),
 		})
 	}
 
@@ -157,15 +157,6 @@ func newCharacter(all *genes.Genes, sex genes.Sex, dna *genes.DNA, drawable []st
 	c.refreshIdle()
 
 	return c
-}
-
-// byIndex returns the templates of an accessory gene in the order of their
-// index, which is the order a DNA's neutral value starts from.
-func byIndex(templates []genes.AccessoryTemplate) []genes.AccessoryTemplate {
-	sorted := slices.Clone(templates)
-	slices.SortStableFunc(sorted, func(a, b genes.AccessoryTemplate) int { return a.Index - b.Index })
-
-	return sorted
 }
 
 // reset sets every gene as a DNA has it, its dominant allele, and keeps the
@@ -179,7 +170,7 @@ func (c *character) reset(dna *genes.DNA) {
 		morph := &c.morphs[index]
 		morph.template, morph.value = 0, neutralValue
 
-		if allele, ok := dominant(dna, morph.gene.Key); ok {
+		if allele, ok := dna.Dominant(morph.gene.Key); ok {
 			if position := slices.IndexFunc(morph.gene.Templates, func(t genes.MorphTemplate) bool { return t.Name == allele.Template }); position >= 0 {
 				morph.template, morph.value = position, int32(allele.Value)
 			}
@@ -191,7 +182,7 @@ func (c *character) reset(dna *genes.DNA) {
 		accessory.template, accessory.value = 0, 0
 		accessory.absent = false
 
-		allele, given := dominant(dna, accessory.gene.Key)
+		allele, given := dna.Dominant(accessory.gene.Key)
 		if !given && !c.all.AccessoryGenes.Has(accessory.gene.Key) {
 			accessory.absent = true
 		}
@@ -207,26 +198,12 @@ func (c *character) reset(dna *genes.DNA) {
 		colour := &c.colours[index]
 		colour.value = [2]int32{}
 
-		if allele, ok := dominant(dna, colour.gene.Key); ok {
+		if allele, ok := dna.Dominant(colour.gene.Key); ok {
 			colour.value = [2]int32{int32(allele.Value), int32(allele.Second)}
 		}
 	}
 
 	c.changed, c.partsChanged, c.coloursChanged = true, true, true
-}
-
-// dominant is the allele a DNA shows of a gene.
-func dominant(dna *genes.DNA, gene string) (genes.Allele, bool) {
-	if dna == nil {
-		return genes.Allele{}, false
-	}
-
-	value, ok := dna.Gene(gene)
-	if !ok {
-		return genes.Allele{}, false
-	}
-
-	return value.Dominant, true
 }
 
 // dna is the character as a DNA, every gene's dominant and recessive allele
@@ -347,7 +324,7 @@ func (c *character) drawnMorphs() []drawnMorph {
 	for _, morph := range c.morphs {
 		template, strength := &morph.gene.Templates[morph.template], float64(morph.value)/maxGeneValue
 
-		if allele, ok := dominant(dressed.DNA, morph.gene.Key); ok {
+		if allele, ok := dressed.DNA.Dominant(morph.gene.Key); ok {
 			if changed, ok := morph.gene.Template(allele.Template); ok {
 				template, strength = changed, float64(allele.Value)/maxGeneValue
 			}
@@ -398,7 +375,7 @@ func (c *character) neutralBasis() *genes.DNA {
 // alleleOf is a gene's dominant allele in a DNA, as numbers and a name to
 // compare.
 func alleleOf(dna *genes.DNA, key string) []string {
-	allele, ok := dominant(dna, key)
+	allele, ok := dna.Dominant(key)
 	if !ok {
 		return nil
 	}
@@ -523,38 +500,13 @@ func (c *character) morphKeys(category int) []string {
 // lists them: by category, in the order the catalogue gives them, and those
 // it does not know in the order of the files.
 func (c *character) morphOrder() []int {
-	place := map[string]int{}
-
-	for _, category := range categories {
-		for position, gene := range category.genes {
-			place[gene.key] = position
-		}
-	}
-
 	order := make([]int, len(c.morphs))
 	for index := range order {
 		order[index] = index
 	}
 
 	slices.SortStableFunc(order, func(a, b int) int {
-		first, second := c.morphs[a], c.morphs[b]
-		if first.category != second.category {
-			return first.category - second.category
-		}
-
-		at, known := place[first.gene.Key]
-		bt, alsoKnown := place[second.gene.Key]
-
-		switch {
-		case known && alsoKnown:
-			return at - bt
-		case known:
-			return -1
-		case alsoKnown:
-			return 1
-		default:
-			return 0
-		}
+		return characters.Order(c.morphs[a].gene.Key, c.morphs[b].gene.Key)
 	})
 
 	return order

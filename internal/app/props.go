@@ -6,144 +6,26 @@ import (
 
 	"github.com/kaiser-chris/pdx-asset-go/model"
 	"github.com/kaiser-chris/pdx-asset-go/render"
-	"github.com/kaiser-chris/pdx-parser-go/database"
-	"github.com/kaiser-chris/pdx-parser-go/genes"
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/report"
 )
 
 // An animation variant can give the portrait props to hold, such as a sabre
-// or a pipe, through the portrait modifiers it names:
-//
-//	saber_pop_idle = {
-//		animation = { head = "idle_head_pop_saber" torso = "idle_body_saber" }
-//		portrait_modifier = { animations_props = saber_attachment }
-//	}
-//
-// A modifier sets a template of an accessory gene, props, which picks a
-// portrait accessory, which draws an entity: hung from a joint of the body
-// or the head, as a sabre is from the hand and a pipe from the lips, or
-// posed with the head, as a top hat is. A prop that hangs from a joint is a
-// model of its own, which moves with the joint; one posed with the head is a
-// part of it, as the hair is.
-
-// propSpec is a prop hung from a joint: the entity drawn, and the joint.
-type propSpec struct {
-	entity, joint string
-}
+// or a pipe, through the portrait modifiers it names; which ones
+// pdx-parser-go's character.PropParts works out. A prop that hangs from a
+// joint is a model of its own, which moves with the joint; one posed with the
+// head is a part of it, as the hair is.
 
 // hungProp is a prop hung from a joint, uploaded.
 type hungProp struct {
-	propSpec
+	characters.Prop
 	model *render.Model
 }
 
 // loadedProp is a prop read off the thread that draws, to upload.
 type loadedProp struct {
-	propSpec
+	characters.Prop
 	model *model.Model
-}
-
-// playedProps are the props the animation played gives: the entities posed
-// with the head, and those hung from a joint.
-type playedProps struct {
-	head []string
-	hung []propSpec
-}
-
-// propsOf are the props the portrait modifiers of an animation variant give
-// a sex. A modifier, gene, template or accessory that is not there, and a
-// prop drawn in a way the creator does not draw, are reported and left out.
-func propsOf(modifiers database.Table[genes.ModifierGroup], all *genes.Genes, accessories database.Table[genes.Accessory], choices []genes.ModifierChoice, sex genes.Sex) (played playedProps, diagnostics report.Diagnostics) {
-
-	problem := func(subject, format string, args ...any) {
-		diagnostics = append(diagnostics, report.Diagnostic{Severity: report.SeverityWarning, Subject: subject, Message: fmt.Sprintf(format, args...) + "; drawn without it"})
-	}
-
-	for _, choice := range choices {
-		subject := "portrait modifier " + choice.Group + " " + choice.Modifier
-
-		group, ok := modifiers.Get(choice.Group)
-		if !ok {
-			problem(subject, "there is no portrait modifier group %s", choice.Group)
-
-			continue
-		}
-
-		modifier, ok := group.Modifier(choice.Modifier)
-		if !ok {
-			problem(subject, "there is no portrait modifier %s in %s", choice.Modifier, choice.Group)
-
-			continue
-		}
-
-		for _, change := range modifier.Genes {
-			// Only accessories are props; a morph a modifier changes is
-			// part of the face rather than something held.
-			if change.Kind != "accessory" {
-				continue
-			}
-
-			names, ok := propAccessories(all, change, sex)
-			if !ok {
-				problem(subject, "accessory gene %s has no template %s", change.Gene, change.Template)
-
-				continue
-			}
-
-			for _, name := range names {
-				if name == "" || name == emptyAccessory {
-					continue
-				}
-
-				accessory, ok := accessories.Get(name)
-				if !ok {
-					problem(subject, "there is no portrait accessory %s", name)
-
-					continue
-				}
-
-				chosen, ok := accessory.Choose(nil)
-				switch {
-				case !ok || chosen.Entity == "":
-					continue
-				case chosen.Node != "":
-					played.hung = append(played.hung, propSpec{entity: chosen.Entity, joint: chosen.Node})
-				case chosen.SharedPoseEntity == headPose:
-					played.head = append(played.head, chosen.Entity)
-				default:
-					problem(subject, "%s is posed with the %s, which only the head's parts are", chosen.Entity, chosen.SharedPoseEntity)
-				}
-			}
-		}
-	}
-
-	return played, diagnostics
-}
-
-// propAccessories are the portrait accessories a modifier of an accessory
-// gene draws for a sex: the one it names, or those its template picks at its
-// strength, which can be several drawn together.
-func propAccessories(all *genes.Genes, change genes.GeneModifier, sex genes.Sex) ([]string, bool) {
-	if change.Accessory != "" {
-		return []string{change.Accessory}, true
-	}
-
-	gene, ok := all.AccessoryGene(change.Gene)
-	if !ok {
-		return nil, false
-	}
-
-	template, ok := gene.Template(change.Template)
-	if !ok {
-		return nil, false
-	}
-
-	choice, ok := template.For(sex).Pick(change.Strength())
-	if !ok {
-		return nil, true
-	}
-
-	return choice.Accessories(), true
 }
 
 // wantProps works out the props of what the portrait plays, when that has
@@ -157,7 +39,7 @@ func (p *portrait) wantProps() {
 
 	p.propsFor = key
 
-	played, diagnostics := propsOf(p.modifiers, p.genes, p.accessories, p.animation.modifiers(p.sex), p.sex)
+	played, diagnostics := characters.PropParts(p.modifiers, p.genes, p.accessories, p.animation.modifiers(p.sex), p.sex)
 	p.diagnostics = append(p.diagnostics, diagnostics...)
 
 	p.played = played
@@ -166,11 +48,11 @@ func (p *portrait) wantProps() {
 
 // missingProps are the props hung from joints that are wanted and not hung
 // yet.
-func (p *portrait) missingProps() []propSpec {
-	var missing []propSpec
+func (p *portrait) missingProps() []characters.Prop {
+	var missing []characters.Prop
 
 	for _, wanted := range p.wantedProps {
-		if !slices.ContainsFunc(p.props, func(hung hungProp) bool { return hung.propSpec == wanted }) {
+		if !slices.ContainsFunc(p.props, func(hung hungProp) bool { return hung.Prop == wanted }) {
 			missing = append(missing, wanted)
 		}
 	}
@@ -183,7 +65,7 @@ func (p *portrait) missingProps() []propSpec {
 // it.
 func (p *portrait) takeProps(loaded []loadedProp) {
 	for _, prop := range loaded {
-		if !slices.Contains(p.wantedProps, prop.propSpec) {
+		if !slices.Contains(p.wantedProps, prop.Prop) {
 			continue
 		}
 
@@ -194,11 +76,11 @@ func (p *portrait) takeProps(loaded []loadedProp) {
 			continue
 		}
 
-		p.props = append(p.props, hungProp{propSpec: prop.propSpec, model: uploaded})
+		p.props = append(p.props, hungProp{Prop: prop.Prop, model: uploaded})
 	}
 
 	p.props = slices.DeleteFunc(p.props, func(hung hungProp) bool {
-		if slices.Contains(p.wantedProps, hung.propSpec) {
+		if slices.Contains(p.wantedProps, hung.Prop) {
 			return false
 		}
 
@@ -215,17 +97,17 @@ func (p *portrait) takeProps(loaded []loadedProp) {
 func (p *portrait) hangProps() {
 	for _, prop := range p.props {
 		parent := p.body
-		if _, _, ok := p.body.JointPosition(prop.joint); !ok {
+		if _, _, ok := p.body.JointPosition(prop.Joint); !ok {
 			parent = p.head
 		}
 
-		prop.model.Hang(parent, prop.joint)
+		prop.model.Hang(parent, prop.Joint)
 
 		if !prop.model.Hanging() {
 			p.diagnostics = append(p.diagnostics, report.Diagnostic{
 				Severity: report.SeverityWarning,
-				Subject:  "entity " + prop.entity,
-				Message:  fmt.Sprintf("neither the body nor the head has the joint %s it hangs from; drawn where its mesh puts it", prop.joint),
+				Subject:  "entity " + prop.Entity,
+				Message:  fmt.Sprintf("neither the body nor the head has the joint %s it hangs from; drawn where its mesh puts it", prop.Joint),
 			})
 		}
 	}
@@ -237,7 +119,7 @@ func (p *portrait) unloadProps() {
 		prop.model.Unload()
 	}
 
-	p.props, p.wantedProps, p.played, p.propsFor = nil, nil, playedProps{}, ""
+	p.props, p.wantedProps, p.played, p.propsFor = nil, nil, characters.Parts{}, ""
 }
 
 // models are the models the portrait is drawn with: the body, the head and

@@ -3,9 +3,8 @@ package app
 import (
 	"github.com/kaiser-chris/pdx-asset-go/render"
 	"github.com/kaiser-chris/pdx-asset-go/texture"
+	"github.com/kaiser-chris/pdx-parser-go/game"
 	staged "github.com/kaiser-chris/pdx-parser-go/portrait"
-
-	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 )
 
 // The games light their portraits with the same shaders but grade them each
@@ -16,8 +15,8 @@ import (
 // gfx/portraits/jomini_environment.txt. Each game is kept apart, so that
 // fitting one never moves the others.
 //
-// Which game the folders are is told by the game package, from how they are
-// laid out.
+// Which game the folders are is told by pdx-parser-go's game.OfSet, from how
+// they are laid out.
 
 // grading is how a game grades its portraits.
 type grading struct {

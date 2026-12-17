@@ -7,6 +7,7 @@ import (
 
 	"github.com/AllenDang/cimgui-go/imgui"
 
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/gui"
@@ -427,7 +428,7 @@ func templateNamed(gene *genes.AccessoryGene, name string) (*genes.AccessoryTemp
 // accessoryLabel is what a list calls an accessory a template picks: its
 // name, or nothing for the empty one the files write for none.
 func accessoryLabel(accessory string) string {
-	if accessory == "" || accessory == emptyAccessory {
+	if accessory == "" || accessory == characters.EmptyAccessory {
 		return "nothing"
 	}
 

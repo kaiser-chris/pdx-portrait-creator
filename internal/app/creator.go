@@ -8,6 +8,7 @@ import (
 
 	"github.com/AllenDang/cimgui-go/imgui"
 
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/gui"
@@ -423,7 +424,7 @@ func (a *App) geneList(changed map[string]bool) {
 		return search != "" || category == a.state.category
 	}
 
-	if search == "" && categories[a.state.category].id == categoryColours {
+	if search == "" && categories[a.state.category].id == characters.CategoryColours {
 		a.colourList(changed)
 
 		return
@@ -454,7 +455,7 @@ func (a *App) geneList(changed map[string]bool) {
 	switch {
 	case shown == 0 && search != "":
 		imgui.TextDisabled("No gene is called that")
-	case search == "" && categories[a.state.category].id == categoryOther:
+	case search == "" && categories[a.state.category].id == characters.CategoryOther:
 		imgui.Spacing()
 		dimmedWrapped("Genes the creator has no name for, such as those of a mod, are listed here under their own key.")
 	}
@@ -730,7 +731,7 @@ func (a *App) accessoryRow(accessory *accessoryGene, changed, searching bool) {
 	}
 
 	label := "Nothing"
-	if picked, ok := c.picked(accessory); ok && picked != emptyAccessory {
+	if picked, ok := c.picked(accessory); ok && picked != characters.EmptyAccessory {
 		label = picked
 	}
 
@@ -1022,7 +1023,7 @@ func (a *App) viewButtons() {
 func sexLabel(sex genes.Sex) string {
 	icons := map[genes.Sex]string{genes.Male: gui.IconMale, genes.Female: gui.IconFemale, genes.Boy: gui.IconBoy, genes.Girl: gui.IconGirl}
 
-	return gui.Iconed(icons[sex], friendly(sex.String()))
+	return gui.Iconed(icons[sex], characters.Friendly(sex.String()))
 }
 
 // The labels of the buttons over the portrait and in the picker, with their

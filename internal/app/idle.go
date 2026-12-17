@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 )
 
@@ -112,7 +113,7 @@ func (c *character) idleReason(gene *genes.MorphGene) string {
 
 		for _, sex := range genes.Sexes {
 			if sex != c.sex && gives(gene, sex) {
-				others = append(others, friendly(sex.String()))
+				others = append(others, characters.Friendly(sex.String()))
 			}
 		}
 

@@ -3,9 +3,8 @@ package app
 import (
 	"testing"
 
+	"github.com/kaiser-chris/pdx-parser-go/game"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
-
-	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 )
 
 // TestGradingOf checks that every game is graded and keeps its characters as

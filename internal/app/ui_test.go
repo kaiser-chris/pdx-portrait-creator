@@ -16,12 +16,13 @@ import (
 	"time"
 
 	"github.com/AllenDang/cimgui-go/imgui"
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
+	"github.com/kaiser-chris/pdx-parser-go/game"
 
 	"github.com/kaiser-chris/pdx-asset-go/render"
 	"github.com/kaiser-chris/pdx-parser-go/database"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 
-	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/gui"
 )
 
@@ -286,7 +287,7 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 		application.Step()
 	}
 
-	if links := application.portrait.assembly.links(); len(links) > 0 {
+	if links := application.portrait.assembly.Links(); len(links) > 0 {
 		_, body, bodyOK := application.portrait.body.JointPosition(links[0].Parent)
 		_, head, headOK := application.portrait.head.JointPosition(links[0].Child)
 
@@ -326,18 +327,18 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 		}
 
 		// Every gene of the game has a category and a name.
-		if categories[morph.category].id == categoryOther {
+		if categories[morph.category].id == characters.CategoryOther {
 			t.Errorf("%s is not catalogued", morph.gene.Key)
 		}
 	}
 
 	for _, accessory := range character.accessories {
-		if !accessory.hidden && categories[accessory.category].id == categoryOther {
+		if !accessory.hidden && categories[accessory.category].id == characters.CategoryOther {
 			t.Errorf("%s is not catalogued", accessory.gene.Key)
 		}
 	}
 
-	if character.lists(otherCategory()) {
+	if character.lists(characters.OtherCategory()) {
 		t.Error("Other is listed, with every gene of the game catalogued")
 	}
 
@@ -611,8 +612,8 @@ func startingPoints(t *testing.T, application *App) {
 	// In Victoria 3 a girl is drawn with the woman's body and head, so
 	// becoming one loads nothing and only the settings of the genes change;
 	// the other games give a girl a body of her own, which is loaded anew.
-	womanBody, womanHead := portrait.assembly.entities(genes.Female)
-	girlBody, girlHead := portrait.assembly.entities(genes.Girl)
+	womanBody, womanHead := portrait.assembly.Entities(genes.Female)
+	girlBody, girlHead := portrait.assembly.Entities(genes.Girl)
 	same := womanBody == girlBody && womanHead == girlHead
 
 	application.start(portrait.basis, portrait.character.dna(), genes.Girl)
@@ -988,8 +989,8 @@ func TestAnimationProps(t *testing.T) {
 		}
 
 		prop := p.props[0]
-		if (test.entity != "" && prop.entity != test.entity) || !strings.HasPrefix(prop.joint, test.joint) || !prop.model.Hanging() {
-			t.Errorf("%s holds %s from %s, hanging %v; want %s from %s", test.variant, prop.entity, prop.joint, prop.model.Hanging(), test.entity, test.joint)
+		if (test.entity != "" && prop.Entity != test.entity) || !strings.HasPrefix(prop.Joint, test.joint) || !prop.model.Hanging() {
+			t.Errorf("%s holds %s from %s, hanging %v; want %s from %s", test.variant, prop.Entity, prop.Joint, prop.model.Hanging(), test.entity, test.joint)
 		}
 
 		if models := p.models(); len(models) != 3 || models[2] != prop.model {
@@ -1011,7 +1012,7 @@ func TestAnimationProps(t *testing.T) {
 			playing.restart(p.sex)
 			settle()
 
-			if len(p.props) != 1 || p.props[0].entity != "portrait_prop_western_scroll_01_entity" {
+			if len(p.props) != 1 || p.props[0].Entity != "portrait_prop_western_scroll_01_entity" {
 				t.Errorf("chancellor %q holds %+v, want the scroll written beside its default", variant, p.props)
 			}
 		}
@@ -1047,7 +1048,7 @@ func TestAnimationProps(t *testing.T) {
 	p.character.partsChanged = true
 	settle()
 
-	if len(p.props) != 1 || p.props[0].entity != "prop_walkingcane_entity" || p.props[0].joint != "bn_r_prop" {
+	if len(p.props) != 1 || p.props[0].Entity != "prop_walkingcane_entity" || p.props[0].Joint != "bn_r_prop" {
 		t.Errorf("a cane picked holds %+v, want the cane from the right hand", p.props)
 	}
 
@@ -1059,7 +1060,7 @@ func TestAnimationProps(t *testing.T) {
 
 	held := []string{}
 	for _, hung := range p.props {
-		held = append(held, hung.entity)
+		held = append(held, hung.Entity)
 	}
 
 	slices.Sort(held)

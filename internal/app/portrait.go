@@ -12,15 +12,16 @@ import (
 	"github.com/kaiser-chris/pdx-asset-go/render"
 	"github.com/kaiser-chris/pdx-asset-go/texture"
 	"github.com/kaiser-chris/pdx-parser-go/asset"
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/database"
 	"github.com/kaiser-chris/pdx-parser-go/europauniversalis5"
 	"github.com/kaiser-chris/pdx-parser-go/folders"
+	"github.com/kaiser-chris/pdx-parser-go/game"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 	staged "github.com/kaiser-chris/pdx-parser-go/portrait"
 	"github.com/kaiser-chris/pdx-parser-go/report"
 
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/config"
-	"github.com/kaiser-chris/pdx-portrait-creator/internal/game"
 )
 
 // faceJoints are the bones of the head the face moves with, which the
@@ -40,21 +41,22 @@ const seamTolerance = 0.01
 // more than one apart, which this stays short of half of.
 const weldTolerance = 0.5
 
-// headPose is the entity the parts of the head are posed with, as the
-// portrait accessories name it: the eyes, the teeth, the hair and the beard.
-const headPose = "head"
+// headBodyPart is the body part of the head, as the decals of the genes and
+// the game data of the entities name it, whose skin the texture overrides
+// of the genes are drawn over.
+const headBodyPart = "head"
 
-// emptyAccessory is what the genes name for an accessory that draws nothing,
-// such as the hairstyle of no hair, which no portrait accessory defines.
-const emptyAccessory = "empty"
+// jointLinks are the joints the assembly attaches the head to the body by,
+// as the renderer has a model follow another's.
+func jointLinks(built characters.Assembly) []render.JointLink {
+	attachments := built.Links()
+	links := make([]render.JointLink, 0, len(attachments))
 
-// palettePaths are the palettes the colours of a portrait are picked from, by
-// what each colours, as the colour genes name it, where the assembly does not
-// name them; see palettesOf.
-var palettePaths = map[string]string{
-	"skin": "gfx/portraits/skin_palette.dds",
-	"hair": "gfx/portraits/hair_palette.dds",
-	"eye":  "gfx/portraits/eye_palette.dds",
+	for _, joint := range attachments {
+		links = append(links, render.JointLink{Parent: joint.Parent, Child: joint.Child})
+	}
+
+	return links
 }
 
 // templateEthnicity is the ethnicity of common/ethnicities every other
@@ -91,12 +93,12 @@ type portrait struct {
 	bodySource *model.Model
 
 	// game is the game the folders are read as, which decides what differs
-	// between the games; see the game package.
+	// between the games; see pdx-parser-go's game.Game.
 	game game.Game
 
 	// assembly is how the game puts the portrait together: which body and
 	// head each sex is drawn with, and the joints that join them.
-	assembly assembly
+	assembly characters.Assembly
 
 	// The game data a character is made from: the genes, the ethnicities as
 	// written, the DNA of the game's characters, the portrait accessories
@@ -135,8 +137,8 @@ type portrait struct {
 	// uploaded; see props.go.
 	modifiers   database.Table[genes.ModifierGroup]
 	propsFor    string
-	played      playedProps
-	wantedProps []propSpec
+	played      characters.Parts
+	wantedProps []characters.Prop
 	props       []hungProp
 
 	// geneTextures are the textures the decals and texture overrides of the
@@ -232,7 +234,7 @@ type portraitResult struct {
 	basis      basis
 
 	game            game.Game
-	assembly        assembly
+	assembly        characters.Assembly
 	loader          *entity.Loader
 	assets          *asset.Assets
 	animations      database.Table[genes.AnimationSet]
@@ -333,11 +335,11 @@ func readPortrait(set *folders.Set, sex genes.Sex, dna *genes.DNA, from basis) p
 	loader := entity.NewLoader(set, assets)
 
 	// How the game puts a portrait together decides which body is read.
-	built, diagnostics := loadAssembly(result.game, set)
+	built, diagnostics := characters.LoadAssembly(result.game, set)
 	result.assembly = built
 	result.diagnostics = append(result.diagnostics, diagnostics...)
 
-	bodyEntity, _ := built.entities(sex)
+	bodyEntity, _ := built.Entities(sex)
 
 	body, read, err := loader.Load(bodyEntity)
 	if err != nil {
@@ -412,7 +414,7 @@ func readPortrait(set *folders.Set, sex genes.Sex, dna *genes.DNA, from basis) p
 	// picked from by the two numbers a DNA gives each.
 	result.palettes, result.swatches = map[string]*texture.Image{}, map[string]*image.RGBA{}
 
-	for what, path := range palettesOf(built) {
+	for what, path := range built.Palettes() {
 		palette, err := readTexture(set, path)
 		if err != nil {
 			result.diagnostics = append(result.diagnostics, report.Diagnostic{Severity: report.SeverityWarning, Subject: path, Message: err.Error() + "; drawn in a stand in colour"})
@@ -433,17 +435,17 @@ func readPortrait(set *folders.Set, sex genes.Sex, dna *genes.DNA, from basis) p
 	// The props hung from joints are read once the portrait plays, with
 	// those of its animation, and the looks it is dressed in once it is
 	// drawn; see props.go and looks.go.
-	drawn, diagnostics := accessoryParts(result.genes, result.accessories, result.genes.ApplyModifiers(dna, sex), sex)
+	drawn, diagnostics := characters.DrawnParts(result.genes, result.accessories, result.genes.ApplyModifiers(dna, sex), sex)
 	result.diagnostics = append(result.diagnostics, diagnostics...)
-	result.tags = drawn.tags
+	result.tags = drawn.Tags
 
-	head, diagnostics, err := buildHead(loader, built, sex, body, drawn.head)
+	head, diagnostics, err := buildHead(loader, built, sex, body, drawn.Head)
 	if err != nil {
 		return portraitResult{err: err}
 	}
 
 	result.diagnostics = append(result.diagnostics, diagnostics...)
-	result.head, result.parts = head, drawn.head
+	result.head, result.parts = head, drawn.Head
 
 	return result
 }
@@ -466,8 +468,8 @@ func swatchOf(palette *texture.Image) *image.RGBA {
 // buildHead reads the head of a sex, seats it on the body, and adds the parts
 // posed with it. A part that cannot be read is reported, and the head drawn
 // without it.
-func buildHead(loader *entity.Loader, built assembly, sex genes.Sex, body *model.Model, parts []string) (*model.Model, report.Diagnostics, error) {
-	_, headEntity := built.entities(sex)
+func buildHead(loader *entity.Loader, built characters.Assembly, sex genes.Sex, body *model.Model, parts []string) (*model.Model, report.Diagnostics, error) {
+	_, headEntity := built.Entities(sex)
 
 	head, diagnostics, err := loader.Load(headEntity)
 	if err != nil {
@@ -475,7 +477,7 @@ func buildHead(loader *entity.Loader, built assembly, sex genes.Sex, body *model
 	}
 
 	// A head that cannot be seated is still drawn, where its mesh puts it.
-	if err := seat(body, head, built.links()[0]); err != nil {
+	if err := seat(body, head, built.Links()[0]); err != nil {
 		diagnostics = append(diagnostics, report.Diagnostic{Severity: report.SeverityWarning, Subject: "entity " + headEntity, Message: err.Error()})
 	} else {
 		// Where the neck meets the body the two meshes share a ring of
@@ -502,7 +504,7 @@ func buildHead(loader *entity.Loader, built assembly, sex genes.Sex, body *model
 
 // seat places the head where the game attaches it to the body: with the
 // joint of the link on the body's, in the pose their meshes are stored in.
-func seat(body, head *model.Model, link render.JointLink) error {
+func seat(body, head *model.Model, link staged.JointAttachment) error {
 	thoracic, ok := body.Joint(link.Parent)
 	if !ok {
 		return fmt.Errorf("%s has no joint %s to attach the head to; the head is drawn where its mesh puts it", body.Name, link.Parent)
@@ -567,7 +569,7 @@ func (p *portrait) poll() bool {
 		// the body's additive animations move, and the ring where its neck
 		// meets the body is drawn where the body's is, which its own blend
 		// shapes and bones would part from it.
-		head.Follow(body, result.assembly.links()...)
+		head.Follow(body, jointLinks(result.assembly)...)
 		head.Weld(body, weldTolerance)
 
 		p.sex, p.loader, p.bodySource, p.parts = result.sex, result.loader, result.body, result.parts
@@ -652,7 +654,7 @@ func (p *portrait) pollHead() {
 
 			p.body.Unload()
 			p.body, p.bodySource, p.bodyParts = body, result.body, result.bodyParts
-			p.head.Follow(p.body, p.assembly.links()...)
+			p.head.Follow(p.body, jointLinks(p.assembly)...)
 			p.head.Weld(p.body, weldTolerance)
 			p.animation.bodyChanged(result.body)
 			p.animation.restart(p.sex)
@@ -674,7 +676,7 @@ func (p *portrait) pollHead() {
 
 			p.head.Unload()
 			p.head, p.parts = head, result.parts
-			head.Follow(p.body, p.assembly.links()...)
+			head.Follow(p.body, jointLinks(p.assembly)...)
 			head.Weld(p.body, weldTolerance)
 			p.animation.headChanged(result.head)
 			p.animation.restart(p.sex)
@@ -705,12 +707,12 @@ func (p *portrait) rebuildHead() {
 	// The props of the animation are held beside those of the DNA, as the
 	// game holds them: the DNA's are mostly glasses and the like.
 	played := p.played
-	drawn, diagnostics := accessoryParts(p.genes, p.accessories, p.character.dressed(), p.sex)
-	parts := append(drawn.head, played.head...)
+	drawn, diagnostics := characters.DrawnParts(p.genes, p.accessories, p.character.dressed(), p.sex)
+	parts := append(drawn.Head, played.Head...)
 	p.wantedProps = nil
 
 	// A prop both give is held once.
-	for _, prop := range append(drawn.hung, played.hung...) {
+	for _, prop := range append(drawn.Hung, played.Hung...) {
 		if !slices.Contains(p.wantedProps, prop) {
 			p.wantedProps = append(p.wantedProps, prop)
 		}
@@ -720,8 +722,8 @@ func (p *portrait) rebuildHead() {
 
 	// Other tags set other settings of the genes, such as the shrinking of
 	// the legs under trousers.
-	if !slices.Equal(drawn.tags, p.character.tags) {
-		p.character.tags = drawn.tags
+	if !slices.Equal(drawn.Tags, p.character.tags) {
+		p.character.tags = drawn.Tags
 		p.character.changed = true
 	}
 
@@ -729,7 +731,7 @@ func (p *portrait) rebuildHead() {
 	// a time; props no longer wanted are let go of at once.
 	missing := p.missingProps()
 	needHead := !slices.Equal(parts, p.parts)
-	needBody := !slices.Equal(drawn.body, p.bodyParts)
+	needBody := !slices.Equal(drawn.Body, p.bodyParts)
 
 	if !needHead && !needBody && len(missing) == 0 {
 		p.takeProps(nil)
@@ -744,14 +746,14 @@ func (p *portrait) rebuildHead() {
 		result := headResult{generation: generation, parts: parts}
 
 		if needBody {
-			result.body, result.diagnostics, result.err = dressBody(loader, built, sex, drawn.body)
+			result.body, result.diagnostics, result.err = dressBody(loader, built, sex, drawn.Body)
 			if result.err != nil {
 				send(p.heads, result)
 
 				return
 			}
 
-			result.bodyParts = drawn.body
+			result.bodyParts = drawn.Body
 		}
 
 		if needHead {
@@ -762,16 +764,16 @@ func (p *portrait) rebuildHead() {
 		}
 
 		for _, prop := range missing {
-			read, diagnostics, err := loader.Load(prop.entity)
+			read, diagnostics, err := loader.Load(prop.Entity)
 			result.diagnostics = append(result.diagnostics, diagnostics...)
 
 			if err != nil {
-				result.diagnostics = append(result.diagnostics, report.Diagnostic{Severity: report.SeverityWarning, Subject: "entity " + prop.entity, Message: err.Error() + "; drawn without it"})
+				result.diagnostics = append(result.diagnostics, report.Diagnostic{Severity: report.SeverityWarning, Subject: "entity " + prop.Entity, Message: err.Error() + "; drawn without it"})
 
 				continue
 			}
 
-			result.props = append(result.props, loadedProp{propSpec: prop, model: read})
+			result.props = append(result.props, loadedProp{Prop: prop, model: read})
 		}
 
 		send(p.heads, result)
@@ -782,8 +784,8 @@ func (p *portrait) rebuildHead() {
 // put on it: each posed with it, as the game draws an accessory whose
 // shared_pose_entity is the torso. A part that cannot be read is reported,
 // and the body dressed without it.
-func dressBody(loader *entity.Loader, built assembly, sex genes.Sex, parts []string) (*model.Model, report.Diagnostics, error) {
-	bodyEntity, _ := built.entities(sex)
+func dressBody(loader *entity.Loader, built characters.Assembly, sex genes.Sex, parts []string) (*model.Model, report.Diagnostics, error) {
+	bodyEntity, _ := built.Entities(sex)
 
 	body, diagnostics, err := loader.Load(bodyEntity)
 	if err != nil {
@@ -832,7 +834,7 @@ func (p *portrait) colour() {
 		}
 
 		place := gene.value
-		if allele, ok := dominant(dressed, gene.gene.Key); ok {
+		if allele, ok := dressed.Dominant(gene.gene.Key); ok {
 			place = [2]int32{int32(allele.Value), int32(allele.Second)}
 		}
 
@@ -1004,7 +1006,7 @@ func (p *portrait) layDecals() {
 		decals = withoutAgotMarked(decals)
 	}
 
-	if err := p.head.OverrideSkin(headPart, p.character.skinOverride(p.geneTextures)); err != nil && err.Error() != p.decalProblem {
+	if err := p.head.OverrideSkin(headBodyPart, p.character.skinOverride(p.geneTextures)); err != nil && err.Error() != p.decalProblem {
 		p.decalProblem = err.Error()
 		warn(err)
 	}
@@ -1054,8 +1056,8 @@ func (a *App) start(from basis, dna *genes.DNA, sex genes.Sex) {
 	// Where a boy and a man, or a girl and a woman, share their body and
 	// head, as in Victoria 3, only the settings of the genes change between
 	// them.
-	body, _ := p.assembly.entities(sex)
-	loaded, _ := p.assembly.entities(p.sex)
+	body, _ := p.assembly.Entities(sex)
+	loaded, _ := p.assembly.Entities(p.sex)
 
 	if !p.loaded() || body != loaded {
 		p.load(a.settings.Folders, sex, dna, from)
