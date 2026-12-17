@@ -7,6 +7,7 @@ import (
 
 	"github.com/AllenDang/cimgui-go/imgui"
 
+	portraits "github.com/kaiser-chris/pdx-asset-go/portrait"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 
 	"github.com/kaiser-chris/pdx-portrait-creator/internal/gui"
@@ -201,7 +202,7 @@ func (a *App) welcomeWindow() {
 
 	ethnicities, characters, folder := 0, 0, genes.FolderDNA.Path
 	if ready {
-		ethnicities, characters, folder = p.ethnicities.Len(), p.characters.Len(), p.characterFolder
+		ethnicities, characters, folder = p.data.Ethnicities.Len(), p.data.Characters.Len(), p.characterFolder
 	}
 
 	if choice(gui.Iconed(gui.IconGroups, "From an Ethnicity"), fmt.Sprintf("One of the %d ethnicities in common/ethnicities, at its likeliest look.", ethnicities), width) {
@@ -261,7 +262,7 @@ func (a *App) welcomeWindow() {
 		imgui.TextDisabled("Reading the game's files...")
 
 	default:
-		imgui.TextDisabled(fmt.Sprintf("Read %d genes, %d ethnicities and %d characters", p.character.listed(), p.ethnicities.Len(), p.characters.Len()))
+		imgui.TextDisabled(fmt.Sprintf("Read %d genes, %d ethnicities and %d characters", p.character.listed(), p.data.Ethnicities.Len(), p.data.Characters.Len()))
 
 		if len(p.diagnostics) > 0 {
 			imgui.SameLine()
@@ -348,9 +349,9 @@ func (a *App) pickables() []string {
 	var keys []string
 
 	if a.state.picker.kind == pickEthnicities {
-		keys = p.ethnicities.Keys()
+		keys = p.data.Ethnicities.Keys()
 	} else {
-		keys = p.characters.Keys()
+		keys = p.data.Characters.Keys()
 	}
 
 	slices.Sort(keys)
@@ -464,19 +465,19 @@ func (a *App) pick(key string) {
 	state.picked = key
 
 	if state.kind == pickEthnicities {
-		ethnicity, err := genes.Flatten(p.ethnicities, key)
+		ethnicity, err := genes.Flatten(p.data.Ethnicities, key)
 		if err != nil {
 			a.setStatus("Ethnicity %s could not be read: %v", key, err)
 
 			return
 		}
 
-		a.start(basis{kind: basisEthnicity, key: key, ethnicity: ethnicity}, p.genes.Preview(ethnicity, genes.PreviewLikeliest), state.sex)
+		a.start(basis{kind: basisEthnicity, key: key, ethnicity: ethnicity}, p.data.Genes.Preview(ethnicity, genes.PreviewLikeliest), state.sex)
 
 		return
 	}
 
-	dna, ok := p.characters.Get(key)
+	dna, ok := p.data.Characters.Get(key)
 	if !ok {
 		return
 	}
@@ -597,12 +598,12 @@ func (a *App) closePicker(back bool) {
 func (a *App) fromScratch() {
 	p := a.portrait
 
-	ethnicity, err := genes.Flatten(p.ethnicities, templateEthnicity)
-	if err != nil {
-		a.setStatus("%s could not be read: %v; the portrait is neutral", templateEthnicity, err)
+	dna, ethnicity, diagnostics := p.data.Scratch()
+	if len(diagnostics) > 0 {
+		a.setStatus("%s could not be read: %s", portraits.TemplateEthnicity, diagnostics[0].Message)
 	}
 
-	a.start(basis{kind: basisScratch, key: templateEthnicity, ethnicity: ethnicity}, p.genes.Preview(ethnicity, genes.PreviewNeutral), p.sex)
+	a.start(basis{kind: basisScratch, key: portraits.TemplateEthnicity, ethnicity: ethnicity}, dna, p.sex)
 }
 
 // emptyBox fills a box with a dimmed line in its middle, saying why there is

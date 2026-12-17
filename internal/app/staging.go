@@ -278,7 +278,7 @@ func (s *staging) look(p *portrait) bool {
 // game, which only Crusader Kings 3 names by group, of the body, or failing
 // that of the head; the game's origin for none, or one neither has.
 func (p *portrait) node(node staged.Node) [3]float32 {
-	return p.bone(node.For(p.assembly.Group))
+	return p.bone(node.For(p.data.Assembly.Group))
 }
 
 // bone is where a bone of the portrait is now, in the coordinates the models

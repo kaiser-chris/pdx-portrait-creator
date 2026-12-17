@@ -3,10 +3,10 @@ package app
 import (
 	"fmt"
 
+	portraits "github.com/kaiser-chris/pdx-asset-go/portrait"
 	"github.com/kaiser-chris/pdx-asset-go/render"
 	"github.com/kaiser-chris/pdx-asset-go/texture"
 	"github.com/kaiser-chris/pdx-parser-go/database"
-	"github.com/kaiser-chris/pdx-parser-go/folders"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 	"github.com/kaiser-chris/pdx-parser-go/report"
 )
@@ -17,71 +17,34 @@ import (
 // age of the portrait say, so they are worked out again whenever the genes
 // change, and handed to the renderer to lay over the head and the body.
 
-// readGeneTextures reads every texture the decals and the texture overrides
-// of the morph genes name, for every sex alike, by their paths below the
-// folders' root, once each however many name it. A texture that cannot be
-// read is reported, and the decals that name it are laid without it, as the
-// overrides that name it keep the skin's own map in its place. So is a blend
-// mode the renderer does not know, and those decals are laid as an overlay,
-// the games' first mode.
-//
-// They are read with the portrait, off the thread that draws, so that
-// changing a gene or the sex never waits for a file; a man's genes alone
-// name some eighty of them.
-func readGeneTextures(set *folders.Set, all *genes.Genes) (map[string]*texture.Image, report.Diagnostics) {
-	textures := map[string]*texture.Image{}
-
+// blendProblems are the blend modes the decals of the morph genes name that
+// the renderer does not know, which it lays as an overlay, the games' first
+// mode, by the gene, each once.
+func blendProblems(all *genes.Genes) report.Diagnostics {
 	var diagnostics report.Diagnostics
 
 	reported := map[string]bool{}
 
-	note := func(subject, message string) {
-		if reported[subject+message] {
-			return
-		}
-
-		reported[subject+message] = true
-		diagnostics = append(diagnostics, report.Diagnostic{Severity: report.SeverityWarning, Subject: subject, Message: message})
-	}
-
-	read := func(gene *genes.MorphGene, path, without string) {
-		if _, done := textures[path]; done || path == "" {
-			return
-		}
-
-		image, err := readTexture(set, path)
-		if err != nil {
-			note("gene "+gene.Key, err.Error()+"; "+without)
-		}
-
-		// A texture that could not be read is kept as nil, so that it is
-		// not read again.
-		textures[path] = image
-	}
-
-	// The special genes lay decals too, where a portrait modifier adds one,
-	// such as the decals of a wound.
 	for _, table := range []database.Table[genes.MorphGene]{all.MorphGenes, all.SpecialMorphGenes} {
 		for _, gene := range table.All() {
 			for index := range gene.Templates {
 				for _, sex := range genes.Sexes {
-					morph := gene.Templates[index].For(sex)
-
-					for _, decal := range morph.Decals {
+					for _, decal := range gene.Templates[index].For(sex).Decals {
 						for _, mode := range []string{decal.BlendModes.Diffuse, decal.BlendModes.Normal, decal.BlendModes.Properties} {
-							if _, ok := render.ParseBlendMode(mode); mode != "" && !ok {
-								note("gene "+gene.Key, fmt.Sprintf("a decal is blended by %s, which is not overlay, replace, hard_light or multiply; laid as an overlay", mode))
+							if _, ok := render.ParseBlendMode(mode); mode == "" || ok || reported[gene.Key+mode] {
+								continue
 							}
-						}
 
-						for _, path := range []string{decal.Textures.Diffuse, decal.Textures.Normal, decal.Textures.Properties} {
-							read(gene, path, "its decal is laid without it")
-						}
-					}
-
-					for _, override := range morph.TextureOverrides {
-						for _, path := range []string{override.Diffuse, override.Normal, overrideProperties(override)} {
-							read(gene, path, "the skin keeps its own map in its place")
+							reported[gene.Key+mode] = true
+							origin := gene.Origin()
+							diagnostics = append(diagnostics, report.Diagnostic{
+								Severity: report.SeverityWarning,
+								Source:   origin.Source,
+								Path:     origin.Path,
+								Line:     origin.Line,
+								Subject:  "gene " + gene.Key,
+								Message:  fmt.Sprintf("a decal is blended by %s, which is not overlay, replace, hard_light or multiply; laid as an overlay", mode),
+							})
 						}
 					}
 				}
@@ -89,17 +52,7 @@ func readGeneTextures(set *folders.Set, all *genes.Genes) (map[string]*texture.I
 		}
 	}
 
-	return textures, diagnostics
-}
-
-// overrideProperties is the properties map of a texture override, which the
-// games' files write as its specular map.
-func overrideProperties(override genes.TextureOverride) string {
-	if override.Properties != "" {
-		return override.Properties
-	}
-
-	return override.Specular
+	return diagnostics
 }
 
 // skinOverride are the maps the genes draw the skin of the head with, as
@@ -111,7 +64,7 @@ func (c *character) skinOverride(textures map[string]*texture.Image) render.Skin
 		return render.SkinMaps{}
 	}
 
-	return render.SkinMaps{Diffuse: textures[chosen.Diffuse], Normal: textures[chosen.Normal], Properties: textures[overrideProperties(*chosen)]}
+	return render.SkinMaps{Diffuse: textures[chosen.Diffuse], Normal: textures[chosen.Normal], Properties: textures[portraits.OverrideProperties(*chosen)]}
 }
 
 // blendMode is the blend mode a gene file names, an overlay where it names

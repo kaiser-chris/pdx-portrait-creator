@@ -162,7 +162,7 @@ func TestPortraitModifierProject(t *testing.T) {
 	portrait.character.redress()
 	waitForRebuild(t, application)
 
-	if original, _ := portrait.modifiers.Get("clothes"); len(original.Modifiers[at].Genes) == len(group.Modifiers[at].Genes) && len(original.Modifiers[at].Genes) > 1 {
+	if original, _ := portrait.data.Modifiers.Get("clothes"); len(original.Modifiers[at].Genes) == len(group.Modifiers[at].Genes) && len(original.Modifiers[at].Genes) > 1 {
 		t.Error("the game's clothes were changed along with the project's")
 	}
 

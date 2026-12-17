@@ -53,9 +53,13 @@ goroutines of its own, and which modifier is tried on or edited.
    changes nothing. The creator's `character` keeps only what of the portrait
    has to be drawn again. Reading the textures the decals and overrides name
    is left to phase 3, and laying them to `studio`.
-3. **Reading a portrait.** Everything a portrait is made from read from a set
-   of folders in one call, and the head and the body built and seated. The
-   creator's load runs it on its goroutine.
+3. **Reading a portrait** (pdx-asset-go `portrait`). Everything a portrait
+   is made from read from a set of folders in one call, `Read`, with the
+   palettes and the textures the genes name, and the head and the body built
+   and seated, `Build`, `Body` and `Head`. The creator's load runs it on its
+   goroutine. What needs the renderer stays for `studio`: which blend modes
+   it knows, the head following and welded to the body, and A Game of
+   Thrones' marked decals.
 4. **`studio`.** Uploading, morphing, decals, colours, props, the
    animations posed by a clock that is given rather than raylib's frame time,
    the environment, the camera and the grading, framing, and drawing into a

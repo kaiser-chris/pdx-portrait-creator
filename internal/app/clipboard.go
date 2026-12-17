@@ -89,23 +89,23 @@ func (a *App) pollClipboard() pasted {
 	state := &a.state.clipboard
 	p := a.portrait
 
-	if p == nil || p.genes == nil {
+	if p == nil || p.data.Genes == nil {
 		return pasted{}
 	}
 
-	if time.Since(state.checked) < clipboardCheckEvery && state.genes == p.genes {
+	if time.Since(state.checked) < clipboardCheckEvery && state.genes == p.data.Genes {
 		return state.pasted
 	}
 
 	state.checked = time.Now()
 
 	text := rl.GetClipboardText()
-	if text == state.text && state.genes == p.genes {
+	if text == state.text && state.genes == p.data.Genes {
 		return state.pasted
 	}
 
-	state.text, state.genes = text, p.genes
-	state.pasted = readPasted(text, p.genes)
+	state.text, state.genes = text, p.data.Genes
+	state.pasted = readPasted(text, p.data.Genes)
 
 	return state.pasted
 }

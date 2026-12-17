@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/AllenDang/cimgui-go/imgui"
+	portraits "github.com/kaiser-chris/pdx-asset-go/portrait"
 	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/game"
 
@@ -287,7 +288,7 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 		application.Step()
 	}
 
-	if links := application.portrait.assembly.Links(); len(links) > 0 {
+	if links := application.portrait.data.Assembly.Links(); len(links) > 0 {
 		_, body, bodyOK := application.portrait.body.JointPosition(links[0].Parent)
 		_, head, headOK := application.portrait.head.JointPosition(links[0].Child)
 
@@ -309,8 +310,8 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 	// at its first template at 127, as the game's portrait editor shows it,
 	// and the welcome screen asks what to start from.
 	portrait := application.portrait
-	if portrait.basis.kind != basisScratch || portrait.basis.ethnicity == nil || portrait.basis.ethnicity.Key != templateEthnicity {
-		t.Errorf("basis = %+v, want %s from scratch", portrait.basis, templateEthnicity)
+	if portrait.basis.kind != basisScratch || portrait.basis.ethnicity == nil || portrait.basis.ethnicity.Key != portraits.TemplateEthnicity {
+		t.Errorf("basis = %+v, want %s from scratch", portrait.basis, portraits.TemplateEthnicity)
 	}
 
 	if !application.state.welcome {
@@ -346,7 +347,7 @@ func TestPortraitOfTheInstalledGame(t *testing.T) {
 
 	var nose *characters.Morph
 
-	noseGene := installedOf(portrait.game).nose
+	noseGene := installedOf(portrait.data.Game).nose
 
 	for index := range character.Morphs {
 		morph := &character.Morphs[index]
@@ -512,8 +513,8 @@ func stagedInEnvironments(t *testing.T, application *App) {
 		t.Fatalf("lighting = %+v, want the environment's lights, cubemap and shadow", lighting)
 	}
 
-	if aces := portrait.game == game.Victoria3; lighting.ACES != aces || (lighting.Tonemap != nil) == aces {
-		t.Errorf("ACES %v, tonemap %+v; want %v tonemapped as it is", lighting.ACES, lighting.Tonemap, portrait.game)
+	if aces := portrait.data.Game == game.Victoria3; lighting.ACES != aces || (lighting.Tonemap != nil) == aces {
+		t.Errorf("ACES %v, tonemap %+v; want %v tonemapped as it is", lighting.ACES, lighting.Tonemap, portrait.data.Game)
 	}
 
 	// The ambient occlusion is drawn where the settings ask for it, in a game
@@ -560,7 +561,7 @@ func startingPoints(t *testing.T, application *App) {
 	t.Helper()
 
 	portrait := application.portrait
-	data := installedOf(portrait.game)
+	data := installedOf(portrait.data.Game)
 
 	application.openPicker(pickEthnicities)
 	application.pick(data.ethnicity)
@@ -612,8 +613,8 @@ func startingPoints(t *testing.T, application *App) {
 	// In Victoria 3 a girl is drawn with the woman's body and head, so
 	// becoming one loads nothing and only the settings of the genes change;
 	// the other games give a girl a body of her own, which is loaded anew.
-	womanBody, womanHead := portrait.assembly.Entities(genes.Female)
-	girlBody, girlHead := portrait.assembly.Entities(genes.Girl)
+	womanBody, womanHead := portrait.data.Assembly.Entities(genes.Female)
+	girlBody, girlHead := portrait.data.Assembly.Entities(genes.Girl)
 	same := womanBody == girlBody && womanHead == girlHead
 
 	application.start(portrait.basis, portrait.character.DNA(), genes.Girl)
@@ -678,7 +679,7 @@ func agedDecals(t *testing.T, application *App) {
 		}
 	}
 
-	decals := character.decals(portrait.geneTextures)
+	decals := character.decals(portrait.data.Textures)
 
 	laid := map[string]bool{}
 
@@ -694,7 +695,7 @@ func agedDecals(t *testing.T, application *App) {
 		t.Fatalf("%d decals are laid at the whole of a life, over %v; want wrinkles over the head", len(decals), laid)
 	}
 
-	for _, gene := range installedOf(portrait.game).aged {
+	for _, gene := range installedOf(portrait.data.Game).aged {
 		found := false
 
 		for _, morph := range character.Morphs {
@@ -959,9 +960,9 @@ func TestAnimationProps(t *testing.T) {
 	p := application.portrait
 	playing := &p.animation
 
-	cases := animationProps[p.game]
+	cases := animationProps[p.data.Game]
 	if len(cases) == 0 {
-		t.Skipf("%v's animations hold no props", p.game)
+		t.Skipf("%v's animations hold no props", p.data.Game)
 	}
 
 	settle := func() {
@@ -1006,7 +1007,7 @@ func TestAnimationProps(t *testing.T) {
 		t.Errorf("the default of idle holds %d props", len(p.props))
 	}
 
-	if p.game == game.CrusaderKings3 {
+	if p.data.Game == game.CrusaderKings3 {
 		for _, variant := range []string{"", "idle"} {
 			playing.chosen, playing.variant = "chancellor", variant
 			playing.restart(p.sex)
@@ -1031,9 +1032,9 @@ func TestAnimationProps(t *testing.T) {
 		}
 	}
 
-	if p.game != game.Victoria3 {
+	if p.data.Game != game.Victoria3 {
 		if prop != nil {
-			t.Errorf("%v has a props gene, which only Victoria 3 is known to have", p.game)
+			t.Errorf("%v has a props gene, which only Victoria 3 is known to have", p.data.Game)
 		}
 
 		return
@@ -1125,13 +1126,13 @@ func TestLooksDressThePortrait(t *testing.T) {
 	// Victoria 3 and Europa Universalis 5 give their clothes a fallback;
 	// Crusader Kings 3's clothes are those of its ruler designer, a single
 	// look without one.
-	clothes, ok := portrait.modifiers.Get("clothes")
+	clothes, ok := portrait.data.Modifiers.Get("clothes")
 	if !ok {
 		t.Fatal("the game has no clothes")
 	}
 
-	if clothes.Fallback == "" && portrait.game != game.CrusaderKings3 {
-		t.Errorf("%v's clothes have no fallback", portrait.game)
+	if clothes.Fallback == "" && portrait.data.Game != game.CrusaderKings3 {
+		t.Errorf("%v's clothes have no fallback", portrait.data.Game)
 	}
 
 	dress := func(look string) {
@@ -1146,7 +1147,7 @@ func TestLooksDressThePortrait(t *testing.T) {
 	// Crusader Kings 3 dresses the legs by a group of their own, legwear,
 	// which the looks dress in whatever the clothes are.
 	undressed := slices.Clone(portrait.bodyParts)
-	if len(undressed) > 0 && portrait.game != game.CrusaderKings3 {
+	if len(undressed) > 0 && portrait.data.Game != game.CrusaderKings3 {
 		t.Errorf("with no clothes picked, the body is drawn with %v", undressed)
 	}
 
@@ -1225,20 +1226,20 @@ func TestLooksLayAWound(t *testing.T) {
 	waitForRebuild(t, application)
 	bare := portrait.viewer.Image()
 
-	laid := len(portrait.character.decals(portrait.geneTextures))
+	laid := len(portrait.character.decals(portrait.data.Textures))
 
 	portrait.character.Looks.Dressed = true
 	portrait.character.Looks.Pick("special_decals", wound)
 	portrait.character.redress()
 	waitForRebuild(t, application)
 
-	if got := len(portrait.character.decals(portrait.geneTextures)); got <= laid {
+	if got := len(portrait.character.decals(portrait.data.Textures)); got <= laid {
 		t.Errorf("dressed in %s, %d decals are laid, want more than the %d of the DNA", wound, got, laid)
 	}
 
 	// The decals the modifier adds are laid after the DNA's own, with the
 	// textures they name.
-	for _, decal := range portrait.character.decals(portrait.geneTextures)[laid:] {
+	for _, decal := range portrait.character.decals(portrait.data.Textures)[laid:] {
 		if decal.Diffuse == nil {
 			t.Errorf("a decal of %s is laid without its texture", wound)
 		}
@@ -1283,12 +1284,12 @@ func TestRangesOfSpecialGenesPick(t *testing.T) {
 
 	for _, element := range clothes.Modifiers {
 		for _, change := range element.Genes {
-			_, special := portrait.genes.SpecialAccessoryGenes.Get(change.Gene)
+			_, special := portrait.data.Genes.SpecialAccessoryGenes.Get(change.Gene)
 			if !special || change.Range != database.Some(genes.Range{Min: 0, Max: 1}) {
 				continue
 			}
 
-			template, picks := rangePicks(portrait.genes, change, genes.Male)
+			template, picks := rangePicks(portrait.data.Genes, change, genes.Male)
 			if template == nil {
 				t.Errorf("%s: the %s template %s is not found", element.Name, change.Gene, change.Template)
 

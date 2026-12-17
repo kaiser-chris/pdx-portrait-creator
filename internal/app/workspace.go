@@ -101,7 +101,7 @@ func (a *App) syncLooks() {
 	}
 
 	l := &p.character.Looks
-	l.Groups = a.project.over(p.modifiers)
+	l.Groups = a.project.over(p.data.Modifiers)
 
 	if a.state.mode != modeModifiers {
 		return
@@ -495,7 +495,7 @@ func (a *App) elementPanel() {
 	imgui.BeginDisabledV(state == elementSaved)
 
 	if imgui.Button(gui.Iconed(gui.IconReset, "Revert element")) {
-		pr.revert(p.modifiers, group.Key, modifier.Name)
+		pr.revert(p.data.Modifiers, group.Key, modifier.Name)
 		p.character.redress()
 	}
 
@@ -786,7 +786,7 @@ func (a *App) accessoryField(group, element string, index int, change *genes.Gen
 		return false
 	}
 
-	gene, ok := p.genes.AccessoryGene(change.Gene)
+	gene, ok := p.data.Genes.AccessoryGene(change.Gene)
 	if !ok {
 		return false
 	}
@@ -878,7 +878,7 @@ func (a *App) colourPlace(change *genes.GeneModifier) bool {
 		int32(math.Round(change.Y.Or(0) * characters.MaxValue)),
 	}
 
-	if gene, ok := p.genes.ColorGenes.Get(change.Gene); ok {
+	if gene, ok := p.data.Genes.ColorGenes.Get(change.Gene); ok {
 		if swatch := p.swatches[gene.Color]; swatch != nil {
 			if _, _, picked := a.palettePicker(gene, &place, swatch); picked {
 				change.X, change.Y = database.Some(float64(place[0])/characters.MaxValue), database.Some(float64(place[1])/characters.MaxValue)
@@ -991,7 +991,7 @@ func valueBounds(mode string) (low, high float32) {
 // among them, such as Victoria 3's shirt and legwear, which portrait
 // modifiers change though no DNA does.
 func (a *App) geneKeys(kind string) []string {
-	all := a.portrait.genes
+	all := a.portrait.data.Genes
 
 	var keys []string
 
@@ -1012,7 +1012,7 @@ func (a *App) geneKeys(kind string) []string {
 // templateNames are the names of the templates of a gene, in the order
 // written.
 func (a *App) templateNames(kind, key string) []string {
-	all := a.portrait.genes
+	all := a.portrait.data.Genes
 
 	var names []string
 

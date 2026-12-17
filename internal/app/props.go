@@ -39,7 +39,7 @@ func (p *portrait) wantProps() {
 
 	p.propsFor = key
 
-	played, diagnostics := characters.PropParts(p.modifiers, p.genes, p.accessories, p.animation.modifiers(p.sex), p.sex)
+	played, diagnostics := characters.PropParts(p.data.Modifiers, p.data.Genes, p.data.Accessories, p.animation.modifiers(p.sex), p.sex)
 	p.diagnostics = append(p.diagnostics, diagnostics...)
 
 	p.played = played

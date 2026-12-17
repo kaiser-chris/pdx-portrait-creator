@@ -7,8 +7,8 @@ import (
 	rl "github.com/gen2brain/raylib-go/raylib"
 
 	"github.com/kaiser-chris/pdx-asset-go/anim"
-	"github.com/kaiser-chris/pdx-asset-go/entity"
 	"github.com/kaiser-chris/pdx-asset-go/model"
+	portraits "github.com/kaiser-chris/pdx-asset-go/portrait"
 	"github.com/kaiser-chris/pdx-asset-go/render"
 	states "github.com/kaiser-chris/pdx-asset-go/state"
 	"github.com/kaiser-chris/pdx-parser-go/asset"
@@ -259,22 +259,22 @@ func (a *animating) key(sex genes.Sex) string {
 // pose moves the clock on by the time the last frame took and poses the body,
 // then the head, which follows the body's joints, as their states have them.
 // A model whose animation has not been read yet stays as it is.
-func (a *animating) pose(loader *entity.Loader, body, head *render.Model) {
+func (a *animating) pose(data *portraits.Data, body, head *render.Model) {
 	a.collect()
 
 	if !a.paused {
 		seconds := float64(rl.GetFrameTime())
-		a.body.Advance(seconds, a.length(loader, a.bodyFiles))
-		a.head.Advance(seconds, a.length(loader, a.headFiles))
+		a.body.Advance(seconds, a.length(data, a.bodyFiles))
+		a.head.Advance(seconds, a.length(data, a.headFiles))
 	}
 
-	a.poseOne(loader, body, a.body, a.bodyFiles)
-	a.poseOne(loader, head, a.head, a.headFiles)
+	a.poseOne(data, body, a.body, a.bodyFiles)
+	a.poseOne(data, head, a.head, a.headFiles)
 }
 
 // poseOne poses a model as its machine has it, or in the pose its meshes are
 // stored in for none.
-func (a *animating) poseOne(loader *entity.Loader, uploaded *render.Model, machine *states.Machine, files map[string]string) {
+func (a *animating) poseOne(data *portraits.Data, uploaded *render.Model, machine *states.Machine, files map[string]string) {
 	id, seconds, loop, ok := machine.Playing()
 	if !ok {
 		uploaded.Pose(nil, 0, false, nil)
@@ -282,7 +282,7 @@ func (a *animating) poseOne(loader *entity.Loader, uploaded *render.Model, machi
 		return
 	}
 
-	samples, ok := a.samplesOf(loader, files[id])
+	samples, ok := a.samplesOf(data, files[id])
 	if !ok {
 		return
 	}
@@ -292,9 +292,9 @@ func (a *animating) poseOne(loader *entity.Loader, uploaded *render.Model, machi
 
 // length says how long an animation of a model runs, by its id, once it has
 // been read.
-func (a *animating) length(loader *entity.Loader, files map[string]string) func(string) (float64, bool) {
+func (a *animating) length(data *portraits.Data, files map[string]string) func(string) (float64, bool) {
 	return func(id string) (float64, bool) {
-		samples, ok := a.samplesOf(loader, files[id])
+		samples, ok := a.samplesOf(data, files[id])
 		if !ok || samples.FPS <= 0 {
 			return 0, false
 		}
@@ -306,8 +306,8 @@ func (a *animating) length(loader *entity.Loader, files map[string]string) func(
 // samplesOf are the samples of an animation file, and false while they are
 // being read, which this starts the first time it is asked, or when the file
 // could not be read.
-func (a *animating) samplesOf(loader *entity.Loader, file string) (*anim.Animation, bool) {
-	if file == "" || loader == nil {
+func (a *animating) samplesOf(data *portraits.Data, file string) (*anim.Animation, bool) {
+	if file == "" || data == nil || data.Set == nil {
 		return nil, false
 	}
 
@@ -319,7 +319,7 @@ func (a *animating) samplesOf(loader *entity.Loader, file string) (*anim.Animati
 		a.reading[file] = true
 
 		go func() {
-			samples, err := loader.ReadAnimation(file)
+			samples, err := data.ReadAnimation(file)
 			a.read <- animationRead{file: file, samples: samples, err: err}
 		}()
 	}

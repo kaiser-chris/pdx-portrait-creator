@@ -221,7 +221,7 @@ func (a *App) definition(identifier string, dna *genes.DNA) string {
 // dnaString is a DNA as a DNA string of the genes the portrait was read
 // with.
 func (a *App) dnaString(dna *genes.DNA) string {
-	text, problems := a.portrait.genes.WriteString(dna)
+	text, problems := a.portrait.data.Genes.WriteString(dna)
 
 	// A gene the DNA does not give, or one the string has no place for, is
 	// no reason not to write it; the string just holds what it can.
@@ -311,7 +311,7 @@ func (a *App) reloadCharacters() {
 	}
 
 	characters, _ := genes.LoadDNA(folders.Open(sources))
-	a.portrait.characters = characters
+	a.portrait.data.Characters = characters
 }
 
 // dnaStart is where the save dialog opens: at the file the DNA is kept in, or
