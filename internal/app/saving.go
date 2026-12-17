@@ -3,7 +3,6 @@ package app
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,9 +10,8 @@ import (
 
 	imgui "github.com/AllenDang/cimgui-go/imgui"
 	rl "github.com/gen2brain/raylib-go/raylib"
-	"github.com/kaiser-chris/pdx-parser-go/game"
 
-	"github.com/kaiser-chris/pdx-parser-go/database"
+	characters "github.com/kaiser-chris/pdx-parser-go/character"
 	"github.com/kaiser-chris/pdx-parser-go/folders"
 	"github.com/kaiser-chris/pdx-parser-go/genes"
 	"github.com/kaiser-chris/pdx-parser-go/report"
@@ -132,23 +130,10 @@ func (a *App) writeDNA(path, replace string) {
 	b := &a.portrait.basis
 	identifier := b.identifier
 
-	existing, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		a.saveFailed(identifier, err)
-
-		return
-	}
-
 	dna := a.exportDNA()
 
-	merged, replaced, err := script.PutDefinition(string(existing), replace, identifier, a.definition(identifier, dna))
+	replaced, err := script.PutDefinitionFile(path, replace, identifier, a.definition(identifier, dna))
 	if err != nil {
-		a.saveFailed(identifier, err)
-
-		return
-	}
-
-	if err := writeFileAtomically(path, []byte(merged)); err != nil {
 		a.saveFailed(identifier, err)
 
 		return
@@ -197,25 +182,23 @@ func (a *App) copyPersistentDNA() {
 		return
 	}
 
-	p := a.portrait
-	identifier := p.basis.identifier
+	identifier := a.portrait.basis.identifier
 
-	dna := a.exportDNA()
-	dna.Sex = p.Sex.String()
-	dna.Age = database.Some(p.character.At())
-
-	rl.SetClipboardText(genes.WritePersistentDNA(identifier, dna, "\n"))
+	rl.SetClipboardText(a.portrait.character.Persistent(identifier, a.exportDNA()))
 	a.setStatus("Copied the persistent DNA of %s", identifier)
 }
 
 // definition is a DNA as a definition of common/dna_data, with its DNA string
-// in a comment on the line above, as the game's own files have it.
-//
-// The string is only written, never read back: a DNA saved again into its
-// file is given a new comment above it, and the comments of earlier saves
-// stay where they were, a history of what the DNA was.
+// in a comment on the line above; see pdx-parser-go's character.Definition.
+// What of the DNA the string has no place for is no reason not to write it.
 func (a *App) definition(identifier string, dna *genes.DNA) string {
-	return "# " + a.dnaString(dna) + "\n" + genes.WriteDNA(identifier, dna, "\n")
+	text, problems := characters.Definition(a.portrait.Data.Genes, identifier, dna)
+
+	for _, problem := range problems.Filter(report.SeverityWarning) {
+		warn(errors.New(problem.String()))
+	}
+
+	return text
 }
 
 // dnaString is a DNA as a DNA string of the genes the portrait was read
@@ -257,49 +240,15 @@ func (a *App) checkIdentifier() bool {
 	return false
 }
 
-// exportDNA is the portrait as the DNA to write: the dominant alleles the
-// creator shows, laid over the DNA the file had, so that the order of its
-// genes, their recessive alleles and any gene the creator does not know are
-// written back as they were. A DNA new to a file has every gene's recessive
-// allele as its dominant one. The priority and tags of a DNA of Europa
-// Universalis 5 are kept too, and a new one is given a priority of 1, as
-// the game's own have, so that it is written as common/persistent_dna holds
-// its DNA.
+// exportDNA is the portrait as the DNA to write, laid over the DNA the file
+// it is kept in has; see pdx-parser-go's Character.Saved.
 func (a *App) exportDNA() *genes.DNA {
-	edited := a.portrait.character.DNA()
-
-	file := a.portrait.basis.file
-	if file == nil || file.original == nil {
-		if a.portrait.persistent() {
-			edited.Priority = database.Some(1.0)
-		}
-
-		return edited
+	var original *genes.DNA
+	if file := a.portrait.basis.file; file != nil {
+		original = file.original
 	}
 
-	shown := make(map[string]genes.Allele, len(edited.Genes))
-	for _, gene := range edited.Genes {
-		shown[gene.Gene] = gene.Dominant
-	}
-
-	merged := &genes.DNA{Enabled: file.original.Enabled, Priority: file.original.Priority, Tags: file.original.Tags}
-
-	for _, gene := range file.original.Genes {
-		if dominant, ok := shown[gene.Gene]; ok {
-			gene.Dominant = dominant
-			delete(shown, gene.Gene)
-		}
-
-		merged.Genes = append(merged.Genes, gene)
-	}
-
-	for _, gene := range edited.Genes {
-		if _, ok := shown[gene.Gene]; ok {
-			merged.Genes = append(merged.Genes, gene)
-		}
-	}
-
-	return merged
+	return a.portrait.character.Saved(original, a.portrait.Data.Game)
 }
 
 // reloadCharacters reads the DNA of the folders again, so that the picker
@@ -484,43 +433,6 @@ func withExtension(path, extension string) string {
 	return path
 }
 
-// writeFileAtomically writes a file so that it is never left half written:
-// the contents go to a file next to it, which then takes its place.
-func writeFileAtomically(path string, contents []byte) error {
-	temporary, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
-	if err != nil {
-		return err
-	}
-
-	// Removing it after a successful rename fails harmlessly.
-	defer os.Remove(temporary.Name())
-
-	// The file keeps the permissions it had; a new one gets the usual ones
-	// rather than the private ones a temporary file is created with.
-	mode := fs.FileMode(0o644)
-	if info, err := os.Stat(path); err == nil {
-		mode = info.Mode().Perm()
-	}
-
-	if err := temporary.Chmod(mode); err != nil {
-		temporary.Close()
-
-		return err
-	}
-
-	if _, err := temporary.Write(contents); err != nil {
-		temporary.Close()
-
-		return err
-	}
-
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-
-	return os.Rename(temporary.Name(), path)
-}
-
 // How the identifier field blinks after a save was refused for it: on and off
 // every blinkPeriod, for blinkFor.
 const (
@@ -538,25 +450,4 @@ func (a *App) identifierAlerted() bool {
 	}
 
 	return since/blinkPeriod%2 == 0
-}
-
-// characterFolderOf is the folder below a game or mod folder a game keeps the
-// DNA of its characters in: common/persistent_dna in Europa Universalis 5,
-// and common/dna_data in Victoria 3 and Crusader Kings 3.
-//
-// It used to be told by whether the folders had a common/persistent_dna,
-// which only Europa Universalis 5 has and always has; the game says the same
-// without reading the folder.
-func characterFolderOf(of game.Game) string {
-	if of == game.EuropaUniversalis5 {
-		return genes.FolderPersistentDNA.Path
-	}
-
-	return genes.FolderDNA.Path
-}
-
-// persistent says whether the game keeps its characters in
-// common/persistent_dna, whose DNA is written with a priority.
-func (p *portrait) persistent() bool {
-	return p.characterFolder == genes.FolderPersistentDNA.Path
 }

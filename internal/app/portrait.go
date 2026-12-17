@@ -26,8 +26,8 @@ type portrait struct {
 	// characterFolder is the folder below a game or mod folder its characters
 	// are kept in, common/dna_data or, in Europa Universalis 5,
 	// common/persistent_dna, whose DNA is written with a priority; see
-	// characterFolderOf. swatches are the palettes as pixels for the
-	// interface.
+	// pdx-parser-go's character.CharacterFolder. swatches are the palettes as
+	// pixels for the interface.
 	characterFolder string
 	swatches        map[string]*image.RGBA
 
@@ -198,7 +198,7 @@ func readPortrait(set *folders.Set, sex genes.Sex, dna *genes.DNA, from basis) p
 
 	result.body = body
 	result.diagnostics = append(result.diagnostics, diagnostics...)
-	result.characterFolder = characterFolderOf(data.Game)
+	result.characterFolder = characters.CharacterFolder(data.Game).Path
 
 	// A portrait started from scratch is the template ethnicity, every
 	// gene neutral, as the game's portrait editor shows it.

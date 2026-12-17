@@ -342,7 +342,7 @@ func (a *App) writeGroup(group *projectGroup, path string, inject bool) {
 		return
 	}
 
-	if err := os.WriteFile(path, []byte(merged), 0o644); err != nil {
+	if err := script.WriteFile(path, []byte(merged)); err != nil {
 		a.setError("%s could not be saved: %v", group.Key, err)
 
 		return

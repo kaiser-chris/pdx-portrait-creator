@@ -70,10 +70,15 @@ goroutines of its own, and which modifier is tried on or edited.
    modifiers an animation gives went to pdx-parser-go's `character`. The
    creator keeps its interface over it: when to dress, colour and morph, the
    delay before a highlight, and the export's dialogs.
-5. **Saving.** A DNA as a definition of `common/dna_data` or
-   `common/persistent_dna`, a DNA string, and written into a file without
-   touching the rest of it. Where it is game specific it goes into
-   pdx-parser-go's package of that game.
+5. **Saving** (pdx-parser-go `character` and `script`). Where a game keeps
+   its characters, `CharacterFolder`; a character's DNA laid over the one in
+   the file, `Saved`; as a definition with its DNA string above it,
+   `Definition`, or as the game writes it out, `Persistent`; and put into a
+   file without touching the rest of it or leaving it half written,
+   `script.PutDefinitionFile`. The rules are the same for every game but
+   where a game says otherwise, so they stayed in `character` rather than
+   the game packages. The creator keeps its dialogs, its identifier and
+   which file a DNA is kept in.
 6. **Release.** Tag pdx-parser-go, then pdx-asset-go requiring it, require
    both in the creator, check with `GOWORK=off`, release the creator.
 7. **The skill**, `pdx-portrait-skill` next to the creator, laid out like
