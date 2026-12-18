@@ -11,25 +11,37 @@ jobs:
       matrix:
         runner: [ macos-15-intel, macos-latest ]
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-build
       - name: Use the software renderer
         run: |
           # The runner only has Apple's software renderer, which GLFW refuses.
+          go mod download
+          (cd trial-asset && go mod download)
           raylib="$(cd .. && pwd)/raylib"
-          cp -R "$(go list -m -f '{{.Dir}}' github.com/gen2brain/raylib-go/raylib)" ../raylib && chmod -R u+w ../raylib
-          sed -i '' '/ADD_ATTRIB(NSOpenGLPFAAccelerated);/d' ../raylib/external/glfw/src/nsgl_context.m
+          cp -R "$(go list -m -f '{{.Dir}}' github.com/gen2brain/raylib-go/raylib)" "$raylib"
+          chmod -R u+w "$raylib"
+          sed -i '' '/ADD_ATTRIB(NSOpenGLPFAAccelerated);/d' "$raylib/external/glfw/src/nsgl_context.m"
+          ! grep -q 'ADD_ATTRIB(NSOpenGLPFAAccelerated)' "$raylib/external/glfw/src/nsgl_context.m"
           go mod edit -replace "github.com/gen2brain/raylib-go/raylib=$raylib"
           (cd trial-asset && go mod edit -replace "github.com/gen2brain/raylib-go/raylib=$raylib")
-          bash trial/shim.sh trial-asset/render
-          bash trial/shim.sh trial-asset/studio
-          bash trial/shim.sh internal/app
+          for p in trial-asset/render trial-asset/studio internal/app; do
+            bash trial/shim.sh "$p"
+            echo "$p: $(grep -c 'onMain(t, mainTest' "$p/shim_test.go") shimmed"
+          done
       - name: Probe
-        run: go run ./cmd/probe 2>&1 | grep -v "^ld" | tail -60
-      - name: Drawing tests
-        if: always()
-        run: cd trial-asset && go test -vet=off -tags uitest -count=1 -timeout 10m -v ./render ./studio 2>&1 | grep -vE "^(ld|=== )"; exit ${PIPESTATUS[0]}
-      - name: Interface tests
-        if: always()
-        run: go test -vet=off -tags uitest -count=1 -timeout 10m -v ./internal/app 2>&1 | grep -vE "^(ld|=== )"; exit ${PIPESTATUS[0]}
+        run: go run ./cmd/probe 2>&1 | grep -E "READY|STUDIO|GLSL|ERROR"
+      - name: Tests
+        run: |
+          (cd trial-asset && go test -vet=off -tags uitest -count=1 -timeout 4m -v ./render ./studio) > draw.log 2>&1 & a=$!
+          go test -vet=off -tags uitest -count=1 -timeout 4m -v ./internal/app > app.log 2>&1 & b=$!
+          failed=0
+          wait $a || failed=1
+          wait $b || failed=1
+          for log in draw.log app.log; do echo "=== $log"; grep -vE "^(ld|=== )" $log; done
+          exit $failed
