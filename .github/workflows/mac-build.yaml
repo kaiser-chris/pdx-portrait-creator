@@ -6,18 +6,26 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ macos-15-intel, macos-latest ]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-build
       - run: packaging/macos/build-app.sh pdx-portrait-creator_macos_universal.zip
       - uses: actions/upload-artifact@v7.0.1
         with:
-          name: pdx-portrait-creator_macos_universal
+          name: built-on-${{ matrix.runner }}
           path: pdx-portrait-creator_macos_universal.zip
           if-no-files-found: error
   draw:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ macos-15-intel, macos-latest ]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-build
