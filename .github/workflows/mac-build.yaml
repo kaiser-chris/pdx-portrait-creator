@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 jobs:
-  draw:
+  window:
     strategy:
       fail-fast: false
       matrix:
@@ -35,12 +35,6 @@ jobs:
             bash trial/shim.sh "$p"
             echo "$p: $(grep -c 'onMain(t, mainTest' "$p/shim_test.go") shimmed"
           done
-      - name: The render tests left
-        run: |
-          cd trial-asset
-          go test -vet=off -tags uitest -count=1 -timeout 15m -v -skip "$(cat ../trial/passed.txt)" ./render > ../draw.log 2>&1 && failed=0 || failed=1
-          grep -vE "^(ld|=== )" ../draw.log
-          exit $failed
       - name: Open the window again and again
         run: |
           go test -vet=off -tags uitest -c -o internal/app/app.test ./internal/app 2>/dev/null
@@ -57,3 +51,40 @@ jobs:
           echo "whole suite: $(grep -cE '^--- PASS' app.log) passed; $(grep -h SCREEN app.log | sort | uniq -c | tr '\n' ';')"
           grep -E "^(--- FAIL|panic|PASS|FAIL|SIG)|Terminating" app.log
           exit $failed
+  draw:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ macos-latest, macos-15-intel ]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup-build
+      - name: Use the software renderer
+        run: |
+          # The runner only has Apple's software renderer, which GLFW refuses.
+          go mod download
+          (cd trial-asset && go mod download)
+          raylib="$(cd .. && pwd)/raylib"
+          cp -R "$(go list -m -f '{{.Dir}}' github.com/gen2brain/raylib-go/raylib)" "$raylib"
+          chmod -R u+w "$raylib"
+          sed -i '' '/ADD_ATTRIB(NSOpenGLPFAAccelerated);/d' "$raylib/external/glfw/src/nsgl_context.m"
+          ! grep -q 'ADD_ATTRIB(NSOpenGLPFAAccelerated)' "$raylib/external/glfw/src/nsgl_context.m"
+          perl trial/screen.pl "$raylib/platforms/rcore_desktop_glfw.c"
+          go mod edit -replace "github.com/gen2brain/raylib-go/raylib=$raylib"
+          (cd trial-asset && go mod edit -replace "github.com/gen2brain/raylib-go/raylib=$raylib")
+          for p in trial-asset/render trial-asset/studio internal/app; do
+            bash trial/shim.sh "$p"
+            echo "$p: $(grep -c 'onMain(t, mainTest' "$p/shim_test.go") shimmed"
+          done
+      - name: Draw the same picture again and again
+        run: |
+          cd trial-asset
+          go test -vet=off -tags uitest -c -o render/render.test ./render 2>/dev/null
+          cd render
+          for v in "" 1; do echo "== invariant: ${v:-no}"; TRIAL_INVARIANT=$v ./render.test -test.run "TestRepeat$" -test.v -test.timeout 8m 2>&1 | grep -E "repeat_gpu_test|RESULT|^(PASS|FAIL|panic|---)|compile"; done
+          grep -n "invariant" shaders/standard.vs || true

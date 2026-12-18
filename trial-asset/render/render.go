@@ -13,6 +13,8 @@ import (
 	"embed"
 	"fmt"
 	"math"
+	"os"
+	"strings"
 	"unsafe"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -165,6 +167,10 @@ func newRenderer(separatePatterns bool) (*Renderer, error) {
 	vertex, err := shaders.ReadFile("shaders/standard.vs")
 	if err != nil {
 		return nil, err
+	}
+
+	if os.Getenv("TRIAL_INVARIANT") != "" {
+		vertex = []byte(strings.Replace(string(vertex), "\n", "\ninvariant gl_Position;\n", 1))
 	}
 
 	fragment, err := shaders.ReadFile("shaders/standard.fs")
