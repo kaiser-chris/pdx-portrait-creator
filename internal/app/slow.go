@@ -97,13 +97,20 @@ func (a *App) slowTooltip() {
 	defer imgui.PopTextWrapPos()
 
 	imgui.TextUnformatted(fmt.Sprintf("The portrait is drawn at %.0f frames a second, with %s, too few for the creator to answer quickly.", a.state.frameRate.rate, a.graphics))
-	imgui.Spacing()
-	imgui.TextUnformatted(slowAdvice())
+	if advice := slowAdvice(); advice != "" {
+		imgui.Spacing()
+		imgui.TextUnformatted(advice)
+	}
 }
 
 // slowAdvice says how a computer with two graphics chips is told to draw the
-// creator with the faster.
+// creator with the faster. A Mac picks the chip itself, so there is
+// nothing to say there.
 func slowAdvice() string {
+	if runtime.GOOS == "darwin" {
+		return ""
+	}
+
 	advice := "A laptop with a graphics chip of its own may be drawing the creator with the slower one built into its processor."
 
 	switch runtime.GOOS {

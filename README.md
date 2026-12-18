@@ -6,13 +6,13 @@ animated as the game shows them. You can edit a character's DNA and save it
 back for the game to use. You can also preview and edit portrait modifiers,
 the clothes and other looks the game puts on its characters.
 
-It runs on Windows and Linux.
+It runs on Windows, Linux and macOS.
 
 ## Getting started
 
 1. Download the latest build from the
    [Releases](https://github.com/kaiser-chris/pdx-portrait-creator/releases)
-   page and start it.
+   page and start it. On a Mac, see [On a Mac](#on-a-mac) first.
 2. Open **Settings** (`Ctrl+,`), click **Add Folder** and pick the game's
    `game` folder. Add any mods after it: a folder further down the list
    overrides the ones above it, as a mod overrides the game. Click **Save**.
@@ -21,6 +21,17 @@ It runs on Windows and Linux.
      character of the game, or from DNA on the clipboard;
    - **Portrait Modifiers:** the game's portrait modifiers, worn by a
      character of your choice.
+
+To skip the welcome screen, start it with a character: a file with DNA in it, a
+DNA string, or a working file of
+[pdx-portrait](https://github.com/kaiser-chris/pdx-portrait-skill), the tool AI
+agents make portraits with. On Windows you can also drop the file onto the
+program.
+
+```
+pdx-portrait-creator mara.json
+pdx-portrait-creator --sex female --age 34 "<DNA string>"
+```
 
 ## Editing a character
 
@@ -50,6 +61,17 @@ game's.
 On Linux, the file dialogs need `zenity` or `kdialog`. Most desktops already
 have one of them.
 
+## On a Mac
+
+The download holds **PDX Portrait Creator**, one application for Apple silicon
+and Intel Macs with macOS 12 or later. Move it into your Applications folder.
+
+It is not signed with an Apple developer account, so macOS refuses to open it
+the first time. Open it once, close the message, then go to **System Settings >
+Privacy & Security** and click **Open Anyway**.
+
+Shortcuts use `Cmd` where this page says `Ctrl`.
+
 ## Building
 
 The application is written in Go 1.26, with
@@ -59,15 +81,17 @@ The application is written in Go 1.26, with
 [pdx-parser-go](https://github.com/kaiser-chris/pdx-parser-go), and models are
 drawn with [pdx-asset-go](https://github.com/kaiser-chris/pdx-asset-go).
 
-Building needs a C compiler: MinGW-w64 on Windows, GCC on Linux. On Linux it
-also needs the OpenGL, X11, Wayland and xkbcommon headers:
+Building needs a C compiler: MinGW-w64 on Windows, GCC on Linux, the Xcode
+command line tools on a Mac. On Linux it also needs the OpenGL, X11, Wayland
+and xkbcommon headers:
 
 ```
 sudo apt-get install libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev
 ```
 
 Use `make build`, `make run` or `make test`. Without make, use `build.bat` on
-Windows or `build.sh` on Linux. The first build compiles raylib and Dear ImGui,
+Windows or `build.sh` on Linux and macOS. `make app` builds the application for
+macOS, which needs a Mac. The first build compiles raylib and Dear ImGui,
 which takes a few minutes.
 
 ## Licence

@@ -40,6 +40,11 @@ type Settings struct {
 	// ExportFolder is where the last picture of a portrait was exported to,
 	// which the next export proposes.
 	ExportFolder string `json:",omitempty"`
+
+	// Executable is where the application was last started from. Nothing here
+	// reads it: it tells other programs, such as pdx-portrait, what to start
+	// to open a character in.
+	Executable string `json:",omitempty"`
 }
 
 // Default returns the settings used when no settings file exists yet.
@@ -59,14 +64,25 @@ type Store struct {
 }
 
 // UserStore returns the store in the user's configuration directory, creating
-// the directory when it does not exist yet.
+// the directory when it does not exist yet. Settings a package kept privately
+// are carried over into it; failing to only means starting without them, so it
+// is reported rather than returned.
 func UserStore() (Store, error) {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		return Store{}, fmt.Errorf("determine user config directory: %w", err)
 	}
 
-	return NewStore(filepath.Join(base, folderName))
+	store, err := NewStore(filepath.Join(base, folderName))
+	if err != nil {
+		return Store{}, err
+	}
+
+	if err := store.adoptPrivate(); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "carry over the settings of the package: %v\n", err)
+	}
+
+	return store, nil
 }
 
 // NewStore returns a store in the given directory, creating it if necessary.

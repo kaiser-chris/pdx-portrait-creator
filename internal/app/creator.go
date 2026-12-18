@@ -59,7 +59,7 @@ func (a *App) previewPanel() {
 		return
 
 	case !a.hasFolders():
-		emptyState("No game folder configured", "Add the game's folder in Settings (Ctrl+,)")
+		emptyState("No game folder configured", "Add the game's folder in Settings ("+shortcut(",")+")")
 
 		return
 
@@ -165,7 +165,7 @@ func (a *App) portraitBar() {
 		gui.PopErrorFrame()
 	}
 
-	imgui.SetItemTooltip(fmt.Sprintf("The key the DNA is saved under (Ctrl+S). Started from %s.", p.basis.describe()))
+	imgui.SetItemTooltip(fmt.Sprintf("The key the DNA is saved under (%s). Started from %s.", shortcut("S"), p.basis.describe()))
 	imgui.SameLine()
 
 	if imgui.Button(labelResetAll) {

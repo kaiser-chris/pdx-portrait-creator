@@ -1,0 +1,25 @@
+name: Mac build
+
+# Builds the macOS application as an artifact, for trying it on a real Mac
+# before a release.
+
+on:
+  push:
+    branches: [ mac-trial ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup-build
+      - run: go vet ./... && go test ./...
+      - run: packaging/macos/build-app.sh pdx-portrait-creator_macos_universal.zip
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: pdx-portrait-creator_macos_universal
+          path: pdx-portrait-creator_macos_universal.zip
+          if-no-files-found: error

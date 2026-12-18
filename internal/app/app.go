@@ -68,6 +68,10 @@ type App struct {
 	// through every base it is worn by; see project.go.
 	project *project
 
+	// opening is the character the application was started with, until it is
+	// opened; see open.go.
+	opening *Opening
+
 	// graphics is the name of the graphics chip the window draws with,
 	// which the warning of a slow portrait names.
 	graphics string
@@ -87,11 +91,23 @@ type Options struct {
 
 	// Hidden runs the application without showing its window.
 	Hidden bool
+
+	// Opening is a character to open in the place of the welcome screen.
+	Opening *Opening
+
+	// Problem is what went wrong reading the command line, which is shown
+	// once the window is up: a release on Windows has no console to say it on.
+	Problem error
+
+	// Executable is the path of the application, which is kept in the settings
+	// for other programs to start it by. Empty keeps none, so that a test
+	// does not leave its own.
+	Executable string
 }
 
 // Run starts the application and returns when its window has been closed.
-func Run() error {
-	application, err := New(Options{})
+func Run(options Options) error {
+	application, err := New(options)
 	if err != nil {
 		return err
 	}
@@ -122,9 +138,12 @@ func New(options Options) (*App, error) {
 		settings: settings,
 		state:    newState(settings),
 		project:  newProject(),
+		opening:  options.Opening,
 	}
 	if err != nil {
 		application.state.status = "Settings could not be loaded, using defaults"
+	} else {
+		application.rememberExecutable(options.Executable)
 	}
 
 	application.state.layoutBuilt = fileExists(store.LayoutPath())
@@ -182,6 +201,17 @@ func New(options Options) (*App, error) {
 	})
 
 	application.startPortrait()
+
+	// Without a folder there is nothing to open a character with, and the
+	// welcome screen asks for one; it is opened once the portrait is loaded.
+	if options.Opening != nil && application.portrait != nil && application.hasFolders() {
+		application.state.welcome = false
+	}
+
+	if options.Problem != nil {
+		warn(options.Problem)
+		application.setError("%v", options.Problem)
+	}
 
 	return application, nil
 }

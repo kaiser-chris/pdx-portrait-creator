@@ -6,12 +6,16 @@ ifeq ($(OS),Windows_NT)
 	PLATFORM := windows
 else
 	BINARY_NAME := $(BINARY)
+ifeq ($(shell uname -s),Darwin)
+	PLATFORM := macos
+else
 	PLATFORM := linux
+endif
 endif
 
 OUTPUT := bin/$(PLATFORM)/$(BINARY_NAME)
 
-.PHONY: build release run test uitest gametest vet fmt tidy clean
+.PHONY: build release app run test uitest gametest vet fmt tidy clean
 
 
 ## build: compile a development binary
@@ -25,6 +29,10 @@ ifeq ($(OS),Windows_NT)
 else
 	go build -trimpath -ldflags "-s -w" -o $(OUTPUT) $(PACKAGE)
 endif
+
+## app: build the application for macOS, for Apple silicon and Intel; needs a Mac
+app:
+	packaging/macos/build-app.sh
 
 ## run: build and start the application
 run: build

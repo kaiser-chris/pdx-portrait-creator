@@ -1,7 +1,7 @@
 name: Check
 
-# Vets, tests and builds every push to main and every pull request, on Linux
-# and Windows, so that a broken build is found before a release is attempted.
+# Vets, tests and builds every push to main and every pull request, on Linux,
+# Windows and macOS, so that a broken build is found before a release is attempted.
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ ubuntu-latest, windows-latest ]
+        runner: [ ubuntu-latest, windows-latest, macos-latest ]
 
     steps:
       - uses: actions/checkout@v7.0.1
@@ -38,3 +38,9 @@ jobs:
 
       - name: Build
         run: go build ./cmd/pdx-portrait-creator
+
+      # The interface tests do not run here: the runner has no OpenGL that the
+      # window could be opened with.
+      - name: Build the application (macOS)
+        if: runner.os == 'macOS'
+        run: packaging/macos/build-app.sh
