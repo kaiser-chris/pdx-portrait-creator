@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Trial only: runs the bodies of a package's tests on the process's first thread.
 set -euo pipefail
-cd "$1"; pkg=$(sed -nE 's/^package ([a-z]+).*/\1/p' gpu_test.go studio_gpu_test.go ui_test.go 2>/dev/null | head -1)
+cd "$1"; pkg=$(sed -nE 's/^package ([a-z]+).*/\1/p' gpu_test.go studio_gpu_test.go ui_test.go 2>/dev/null | head -1 || true)
 perl -pi -e 's/\*testing\.T\b/*mt/g; s/^func Test(\w+)\(t \*mt\)/func mainTest$1(t *mt)/; s/portraittest\.Game\(t\)/portraittest.Game(t.T)/g' *_test.go
 for f in *_test.go; do grep -qE 'testing\.' "$f" || perl -ni -e 'print unless /^\s*"testing"$/' "$f"; perl -0pi -e 's/^import "testing"\n//m unless /testing\./' "$f"; done
 {
@@ -29,7 +29,7 @@ func body(t *testing.T, f func(*mt)) {
 var queue = make(chan func())
 func init() { runtime.LockOSThread() }
 func TestMain(m *testing.M) { go func() { os.Exit(m.Run()) }(); for f := range queue { f() } }
-func onMain(t *testing.T, f func(*mt)) { done := make(chan bool); queue <- func() { defer close(done); body(t, f) }; <-done }
+func onMain(t *testing.T, f func(*mt)) { done := make(chan bool, 1); queue <- func() { body(t, f); done <- true }; <-done }
 G
 grep -hoE '^func mainTest\w+' *_test.go | sed -E 's/^func mainTest(\w+)/func Test\1(t *testing.T) { onMain(t, mainTest\1) }/'
 } > shim_test.go

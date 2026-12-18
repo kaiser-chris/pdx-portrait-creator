@@ -5,15 +5,35 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
+  build:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-build
-      - name: Probe
+      - run: packaging/macos/build-app.sh pdx-portrait-creator_macos_universal.zip
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: pdx-portrait-creator_macos_universal
+          path: pdx-portrait-creator_macos_universal.zip
+          if-no-files-found: error
+  draw:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup-build
+      - name: Use the software renderer
         run: |
           # The runner only has Apple's software renderer, which GLFW refuses.
           cp -R "$(go list -m -f '{{.Dir}}' github.com/gen2brain/raylib-go/raylib)" ../raylib && chmod -R u+w ../raylib
           sed -i '' '/ADD_ATTRIB(NSOpenGLPFAAccelerated);/d' ../raylib/external/glfw/src/nsgl_context.m
-          go mod edit -replace github.com/gen2brain/raylib-go/raylib=../raylib
-          go run ./cmd/probe 2>&1 | grep -v "^ld"
+          go mod edit -replace "github.com/gen2brain/raylib-go/raylib=$PWD/../raylib"
+          (cd trial-asset && go mod edit -replace "github.com/gen2brain/raylib-go/raylib=$PWD/../raylib")
+          trial/shim.sh trial-asset/render; trial/shim.sh trial-asset/studio; trial/shim.sh internal/app
+      - name: Probe
+        run: go run ./cmd/probe 2>&1 | grep -v "^ld" | tail -60
+      - name: Drawing tests
+        if: always()
+        run: cd trial-asset && go test -vet=off -tags uitest -count=1 -timeout 10m -v ./render ./studio 2>&1 | grep -vE "^(ld|=== )"; exit ${PIPESTATUS[0]}
+      - name: Interface tests
+        if: always()
+        run: go test -vet=off -tags uitest -count=1 -timeout 10m -v ./internal/app 2>&1 | grep -vE "^(ld|=== )"; exit ${PIPESTATUS[0]}
