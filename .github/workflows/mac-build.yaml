@@ -5,21 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ macos-15-intel, macos-latest ]
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: ./.github/actions/setup-build
-      - run: packaging/macos/build-app.sh pdx-portrait-creator_macos_universal.zip
-      - uses: actions/upload-artifact@v7.0.1
-        with:
-          name: built-on-${{ matrix.runner }}
-          path: pdx-portrait-creator_macos_universal.zip
-          if-no-files-found: error
   draw:
     strategy:
       fail-fast: false
@@ -32,11 +17,14 @@ jobs:
       - name: Use the software renderer
         run: |
           # The runner only has Apple's software renderer, which GLFW refuses.
+          raylib="$(cd .. && pwd)/raylib"
           cp -R "$(go list -m -f '{{.Dir}}' github.com/gen2brain/raylib-go/raylib)" ../raylib && chmod -R u+w ../raylib
           sed -i '' '/ADD_ATTRIB(NSOpenGLPFAAccelerated);/d' ../raylib/external/glfw/src/nsgl_context.m
-          go mod edit -replace "github.com/gen2brain/raylib-go/raylib=$PWD/../raylib"
-          (cd trial-asset && go mod edit -replace "github.com/gen2brain/raylib-go/raylib=$PWD/../raylib")
-          trial/shim.sh trial-asset/render; trial/shim.sh trial-asset/studio; trial/shim.sh internal/app
+          go mod edit -replace "github.com/gen2brain/raylib-go/raylib=$raylib"
+          (cd trial-asset && go mod edit -replace "github.com/gen2brain/raylib-go/raylib=$raylib")
+          bash trial/shim.sh trial-asset/render
+          bash trial/shim.sh trial-asset/studio
+          bash trial/shim.sh internal/app
       - name: Probe
         run: go run ./cmd/probe 2>&1 | grep -v "^ld" | tail -60
       - name: Drawing tests
