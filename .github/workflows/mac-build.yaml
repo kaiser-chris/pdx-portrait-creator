@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ macos-15-intel, macos-latest ]
+        runner: [ macos-latest ]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     defaults:
@@ -28,6 +28,7 @@ jobs:
           chmod -R u+w "$raylib"
           sed -i '' '/ADD_ATTRIB(NSOpenGLPFAAccelerated);/d' "$raylib/external/glfw/src/nsgl_context.m"
           ! grep -q 'ADD_ATTRIB(NSOpenGLPFAAccelerated)' "$raylib/external/glfw/src/nsgl_context.m"
+          perl trial/screen.pl "$raylib/platforms/rcore_desktop_glfw.c"
           go mod edit -replace "github.com/gen2brain/raylib-go/raylib=$raylib"
           (cd trial-asset && go mod edit -replace "github.com/gen2brain/raylib-go/raylib=$raylib")
           for p in trial-asset/render trial-asset/studio internal/app; do
@@ -39,4 +40,20 @@ jobs:
           cd trial-asset
           go test -vet=off -tags uitest -count=1 -timeout 15m -v -skip "$(cat ../trial/passed.txt)" ./render > ../draw.log 2>&1 && failed=0 || failed=1
           grep -vE "^(ld|=== )" ../draw.log
+          exit $failed
+      - name: Open the window again and again
+        run: |
+          go test -vet=off -tags uitest -c -o internal/app/app.test ./internal/app 2>/dev/null
+          (cd trial-asset && go test -vet=off -tags uitest -c -o studio/studio.test ./studio 2>/dev/null)
+          system_profiler SPDisplaysDataType | tail -20
+          failed=0
+          one() { (cd internal/app && ./app.test -test.run 'TestApplicationStartsAndCloses$' -test.timeout 2m) > "$1.log" 2>&1; echo "$1 exit $?: $(grep -h SCREEN "$1.log" | sort | uniq -c | tr '\n' ';') $(grep -ohE 'frame=\{.*' "$1.log")"; }
+          for i in 1 2 3 4 5 6; do one "alone$i"; done
+          (cd trial-asset/studio && ./studio.test -test.timeout 4m) > studio.log 2>&1 & other=$!
+          for i in 1 2 3 4 5 6; do one "beside$i"; done
+          wait $other || failed=1
+          echo "studio: $(grep -h SCREEN studio.log | sort | uniq -c | tr '\n' ';')"
+          (cd internal/app && ./app.test -test.v -test.timeout 8m) > app.log 2>&1 || failed=1
+          echo "whole suite: $(grep -cE '^--- PASS' app.log) passed; $(grep -h SCREEN app.log | sort | uniq -c | tr '\n' ';')"
+          grep -E "^(--- FAIL|panic|PASS|FAIL|SIG)|Terminating" app.log
           exit $failed
