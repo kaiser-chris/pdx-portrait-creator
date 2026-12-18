@@ -31,5 +31,5 @@ func init() { runtime.LockOSThread() }
 func TestMain(m *testing.M) { go func() { os.Exit(m.Run()) }(); for f := range queue { f() } }
 func onMain(t *testing.T, f func(*mt)) { done := make(chan bool, 1); queue <- func() { body(t, f); done <- true }; <-done }
 G
-grep -hoE '^func mainTest\w+' *_test.go | sed -E 's/^func mainTest(\w+)/func Test\1(t *testing.T) { onMain(t, mainTest\1) }/'
+perl -ne 'print "func Test$1(t *testing.T) { onMain(t, mainTest$1) }\n" if /^func mainTest(\w+)/' *_test.go
 } > shim_test.go
