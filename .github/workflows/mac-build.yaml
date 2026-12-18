@@ -4,17 +4,17 @@ on:
     branches: [ mac-trial ]
 permissions:
   contents: read
+defaults:
+  run:
+    shell: bash
 jobs:
   window:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ macos-latest ]
+        runner: [ macos-latest, macos-15-intel ]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-build
@@ -35,32 +35,15 @@ jobs:
             bash trial/shim.sh "$p"
             echo "$p: $(grep -c 'onMain(t, mainTest' "$p/shim_test.go") shimmed"
           done
-      - name: Open the window again and again
-        run: |
-          go test -vet=off -tags uitest -c -o internal/app/app.test ./internal/app 2>/dev/null
-          (cd trial-asset && go test -vet=off -tags uitest -c -o studio/studio.test ./studio 2>/dev/null)
-          system_profiler SPDisplaysDataType | tail -20
-          failed=0
-          one() { (cd internal/app && ./app.test -test.run 'TestApplicationStartsAndCloses$' -test.timeout 2m) > "$1.log" 2>&1; echo "$1 exit $?: $(grep -h SCREEN "$1.log" | sort | uniq -c | tr '\n' ';') $(grep -ohE 'frame=\{.*' "$1.log")"; }
-          for i in 1 2 3 4 5 6; do one "alone$i"; done
-          (cd trial-asset/studio && ./studio.test -test.timeout 4m) > studio.log 2>&1 & other=$!
-          for i in 1 2 3 4 5 6; do one "beside$i"; done
-          wait $other || failed=1
-          echo "studio: $(grep -h SCREEN studio.log | sort | uniq -c | tr '\n' ';')"
-          (cd internal/app && ./app.test -test.v -test.timeout 8m) > app.log 2>&1 || failed=1
-          echo "whole suite: $(grep -cE '^--- PASS' app.log) passed; $(grep -h SCREEN app.log | sort | uniq -c | tr '\n' ';')"
-          grep -E "^(--- FAIL|panic|PASS|FAIL|SIG)|Terminating" app.log
-          exit $failed
+      - name: Open windows of many sizes
+        run: bash trial/windows.sh
   draw:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ macos-latest, macos-15-intel ]
+        runner: [ macos-latest ]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-build
@@ -86,5 +69,4 @@ jobs:
           cd trial-asset
           go test -vet=off -tags uitest -c -o render/render.test ./render 2>/dev/null
           cd render
-          for v in "" 1; do echo "== invariant: ${v:-no}"; TRIAL_INVARIANT=$v ./render.test -test.run "TestRepeat$" -test.v -test.timeout 8m 2>&1 | grep -E "repeat_gpu_test|RESULT|^(PASS|FAIL|panic|---)|compile"; done
-          grep -n "invariant" shaders/standard.vs || true
+          for v in "" 1; do echo "== waiting: ${v:-no}"; TRIAL_WAIT=$v ./render.test -test.run 'TestRepeat$' -test.v -test.timeout 8m 2>&1 | grep -E "repeat_gpu_test|^(PASS|FAIL|panic|---)"; done
