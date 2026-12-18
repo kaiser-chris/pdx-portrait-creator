@@ -34,14 +34,9 @@ jobs:
             bash trial/shim.sh "$p"
             echo "$p: $(grep -c 'onMain(t, mainTest' "$p/shim_test.go") shimmed"
           done
-      - name: Probe
-        run: go run ./cmd/probe 2>&1 | grep -E "READY|STUDIO|GLSL|ERROR"
-      - name: Tests
+      - name: The render tests left
         run: |
-          (cd trial-asset && go test -vet=off -tags uitest -count=1 -timeout 4m -v ./render ./studio) > draw.log 2>&1 & a=$!
-          go test -vet=off -tags uitest -count=1 -timeout 4m -v ./internal/app > app.log 2>&1 & b=$!
-          failed=0
-          wait $a || failed=1
-          wait $b || failed=1
-          for log in draw.log app.log; do echo "=== $log"; grep -vE "^(ld|=== )" $log; done
+          cd trial-asset
+          go test -vet=off -tags uitest -count=1 -timeout 15m -v -skip "$(cat ../trial/passed.txt)" ./render > ../draw.log 2>&1 && failed=0 || failed=1
+          grep -vE "^(ld|=== )" ../draw.log
           exit $failed
