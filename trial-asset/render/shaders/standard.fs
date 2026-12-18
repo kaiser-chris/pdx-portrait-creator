@@ -332,7 +332,11 @@ void accessoryPatterns(out vec3 patternColour, out vec3 patternNormal, out vec4 
     accessoryChannel(patternColour, patternNormal, patternProperties, mask.b, 2, patternCoordinates, accessoryLayout[2], accessoryPattern2, accessoryNormal2, accessoryProperties2);
     accessoryChannel(patternColour, patternNormal, patternProperties, mask.a, 3, patternCoordinates, accessoryLayout[3], accessoryPattern3, accessoryNormal3, accessoryProperties3);
 
-    patternColour *= patternProperties.r;
+    // Some graphics cards blend nothing with nothing to a little less than
+    // nothing, of which the lighting takes a power that is then no number and
+    // loses the pixel its light.
+    patternColour = max(patternColour * patternProperties.r, vec3(0.0));
+    patternProperties = clamp(patternProperties, 0.0, 1.0);
 }
 
 #endif

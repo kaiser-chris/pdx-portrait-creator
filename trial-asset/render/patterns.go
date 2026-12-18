@@ -2,7 +2,6 @@ package render
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	rl "github.com/gen2brain/raylib-go/raylib"
@@ -294,12 +293,6 @@ func (m *Model) drawPatterns(part *gpuPart, transform rl.Matrix, coverage float3
 
 	for _, piece := range part.pieces {
 		rl.DrawMesh(*piece.mesh, first, transform)
-	}
-
-	if os.Getenv("TRIAL_WAIT") != "" {
-		for _, picture := range p.target.pictures {
-			rl.UnloadImage(rl.LoadImageFromTexture(picture))
-		}
 	}
 
 	rl.EnableFramebuffer(into)

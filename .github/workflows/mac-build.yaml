@@ -8,13 +8,29 @@ defaults:
   run:
     shell: bash
 jobs:
-  window:
+  build:
     strategy:
       fail-fast: false
       matrix:
         runner: [ macos-latest, macos-15-intel ]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup-build
+      - run: packaging/macos/build-app.sh pdx-portrait-creator_macos_universal.zip
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: built-on-${{ matrix.runner }}
+          path: pdx-portrait-creator_macos_universal.zip
+          if-no-files-found: error
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ macos-latest, macos-15-intel ]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-build
@@ -35,15 +51,23 @@ jobs:
             bash trial/shim.sh "$p"
             echo "$p: $(grep -c 'onMain(t, mainTest' "$p/shim_test.go") shimmed"
           done
-      - name: Open windows of many sizes
-        run: bash trial/windows.sh
+      - name: Start the app and run its whole suite
+        run: |
+          go test -vet=off -tags uitest -c -o internal/app/app.test ./internal/app 2>/dev/null
+          go test -vet=off -count=1 ./internal/gui ./internal/config 2>&1 | grep -E "^(ok|FAIL|---)"
+          cd internal/app; failed=0
+          for i in 1 2 3 4 5; do code=0; ./app.test -test.run 'TestApplicationStartsAndCloses$' -test.timeout 2m > one.log 2>&1 || { code=$?; failed=1; }; echo "START $i exit $code $(grep -h SCREEN one.log | tr '\n' ' ')$(grep -ohE 'frame=.*' one.log || true)"; done
+          ./app.test -test.v -test.timeout 12m > app.log 2>&1 || failed=1
+          echo "SUITE $(grep -cE '^--- PASS' app.log) passed, $(grep -c SKIPPED app.log) only for the game"
+          grep -E "^(--- FAIL|PASS|FAIL|panic|SIG)|_test.go:[0-9]+: |Terminating" app.log | grep -vE "SKIPPED|subtest" || true
+          exit $failed
   draw:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ macos-latest ]
+        runner: [ macos-latest, macos-15-intel ]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/setup-build
@@ -64,9 +88,16 @@ jobs:
             bash trial/shim.sh "$p"
             echo "$p: $(grep -c 'onMain(t, mainTest' "$p/shim_test.go") shimmed"
           done
-      - name: Draw the same picture again and again
+      - name: The whole drawing suites
         run: |
           cd trial-asset
           go test -vet=off -tags uitest -c -o render/render.test ./render 2>/dev/null
-          cd render
-          for v in "" 1; do echo "== waiting: ${v:-no}"; TRIAL_WAIT=$v ./render.test -test.run 'TestRepeat$' -test.v -test.timeout 8m 2>&1 | grep -E "repeat_gpu_test|^(PASS|FAIL|panic|---)"; done
+          go test -vet=off -tags uitest -c -o studio/studio.test ./studio 2>/dev/null
+          (cd render && ./render.test -test.v -test.timeout 20m) > render.log 2>&1 & a=$!
+          (cd studio && ./studio.test -test.v -test.timeout 20m) > studio.log 2>&1 & b=$!
+          failed=0; wait $a || failed=1; wait $b || failed=1
+          for log in render.log studio.log; do
+            echo "SUITE $log $(grep -cE '^--- PASS' $log) passed, $(grep -c SKIPPED $log) only for the game"
+            grep -E "^(--- FAIL|PASS|FAIL|panic)|RESULT|_test.go:[0-9]+: " $log | grep -vE "SKIPPED|subtest" || true
+          done
+          exit $failed
