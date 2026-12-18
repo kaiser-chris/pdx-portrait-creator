@@ -92,11 +92,17 @@ goroutines of its own, and which modifier is tried on or edited.
      compact text with the catalogue's names;
    - `set`: a JSON object of changes, checked, the only way to write;
    - `colour`: the nearest place in the game's palettes to a colour;
-   - `render`: front, three-quarter and profile pictures, beside a reference
-     picture, and contact sheets of a gene or of the ethnicities;
+   - `render`: front, three-quarter and profile pictures of the face, beside a
+     reference picture, and labelled contact sheets of genes,
+     of every style of hair or beard, or of the ethnicities. The reference can
+     be cut to the head and mirrored.
+     Only the head is drawn, never the body: the face is what matters, and a
+     picture of a naked body trips the safeguards of a language model and
+     ends its session;
    - `validate`: unknown genes, templates a sex lacks, genes changed that do
      nothing at the character's sex and age;
-   - `export`: into a mod, as a DNA string or persistent DNA, or as a PNG.
+   - `export`: into a mod, or as a DNA string or persistent DNA. A picture of
+     the whole character stays with the creator.
 
 Every phase leaves both the creator and the library building and their tests
 passing, and moves the creator's tests of what moved into the library.
@@ -108,5 +114,5 @@ passing, and moves the creator's tests of what moved into the library.
   scratch: reading takes 0.4 to 0.6 seconds, building and dressing him 0.2
   to 0.7, and drawing him 0.06, about two seconds a picture at most with the
   window, so the tool can read everything anew for every command.
-- Whether the tool draws in a hidden window only, which needs a display, or
-  also without one.
+- Whether the tool should also draw without a display. It draws in a hidden
+  window, which needs one.
