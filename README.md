@@ -22,6 +22,17 @@ It runs on Windows, Linux and macOS.
    - **Portrait Modifiers:** the game's portrait modifiers, worn by a
      character of your choice.
 
+To skip the welcome screen, start it with a character: a file with DNA in it, a
+DNA string, or a working file of
+[pdx-portrait](https://github.com/kaiser-chris/pdx-portrait-skill), the tool AI
+agents make portraits with. On Windows you can also drop the file onto the
+program.
+
+```
+pdx-portrait-creator mara.json
+pdx-portrait-creator --sex female --age 34 "<DNA string>"
+```
+
 ## Editing a character
 
 - **The view:** drag to turn the portrait, drag with the right or middle

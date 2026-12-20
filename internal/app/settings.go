@@ -188,9 +188,10 @@ func (a *App) saveSettings() {
 		Folders:        folders,
 		InterfaceScale: a.state.interfaceScale,
 
-		// The settings window does not show where exports go, so it keeps
-		// what it was.
+		// The settings window does not show where exports go or where the
+		// application is, so it keeps what they were.
 		ExportFolder: a.settings.ExportFolder,
+		Executable:   a.settings.Executable,
 	}
 
 	if err := a.store.Save(saved); err != nil {
@@ -328,4 +329,24 @@ func dimmedWrapped(text string) {
 	imgui.PushStyleColorVec4(imgui.ColText, colors[imgui.ColTextDisabled])
 	imgui.TextWrapped(text)
 	imgui.PopStyleColor()
+}
+
+// rememberExecutable keeps where the application was started from in the
+// settings, for other programs to start it by. Not being able to is no
+// trouble to whoever is here to make a portrait, so it is only reported.
+func (a *App) rememberExecutable(path string) {
+	if path == "" || a.settings.Executable == path {
+		return
+	}
+
+	remembered := *a.settings
+	remembered.Executable = path
+
+	if err := a.store.Save(&remembered); err != nil {
+		warn(err)
+
+		return
+	}
+
+	a.settings = &remembered
 }

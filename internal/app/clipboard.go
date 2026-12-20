@@ -224,11 +224,20 @@ func (a *App) fromClipboard() {
 
 // sexOf is the sex a DNA says it is of, or fallback when it does not say.
 func sexOf(key string, fallback genes.Sex) genes.Sex {
-	for _, sex := range genes.Sexes {
-		if sex.String() == key {
-			return sex
-		}
+	if sex, ok := sexNamed(key); ok {
+		return sex
 	}
 
 	return fallback
+}
+
+// sexNamed is the sex written under a key.
+func sexNamed(key string) (genes.Sex, bool) {
+	for _, sex := range genes.Sexes {
+		if sex.String() == key {
+			return sex, true
+		}
+	}
+
+	return genes.Male, false
 }

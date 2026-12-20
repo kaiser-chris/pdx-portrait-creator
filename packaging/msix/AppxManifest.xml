@@ -9,9 +9,12 @@
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  xmlns:virtualization="http://schemas.microsoft.com/appx/manifest/virtualization/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap10 rescap">
+  IgnorableNamespaces="uap uap5 uap10 desktop6 virtualization rescap">
 
   <Identity
     Name="ChrisBahmutKaiser.PDXPortraitCreator"
@@ -27,6 +30,21 @@
     <uap10:PackageIntegrity>
       <uap10:Content Enforcement="on" />
     </uap10:PackageIntegrity>
+
+    <!--
+      Windows gives a packaged application a private copy of the folders it
+      makes in %AppData%. The settings are shared with the build from the
+      releases page, and pdx-portrait reads them, so they are kept where they
+      are without a package. Windows 11 takes the one folder named, and
+      Windows 10 from 1903 on, which does not know how to, the whole of
+      %AppData%; older ones keep the private copy.
+    -->
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <virtualization:FileSystemWriteVirtualization>
+      <virtualization:ExcludedDirectories>
+        <virtualization:ExcludedDirectory>$(KnownFolder:RoamingAppData)\pdx-portrait-creator</virtualization:ExcludedDirectory>
+      </virtualization:ExcludedDirectories>
+    </virtualization:FileSystemWriteVirtualization>
   </Properties>
 
   <Resources>
@@ -38,10 +56,9 @@
   </Dependencies>
 
   <!--
-    The application starts directly. It keeps its settings in %AppData%, which
-    Windows gives every packaged application its own copy of, and carries its
-    assets inside the executable, so it needs none of the launcher fixes the
-    Package Support Framework offers.
+    The application starts directly. It keeps its settings in %AppData% and
+    carries its assets inside the executable, so it needs none of the launcher
+    fixes the Package Support Framework offers.
   -->
   <Applications>
     <Application Id="PDXPORTRAITCREATOR" Executable="pdx-portrait-creator.exe" EntryPoint="Windows.FullTrustApplication">
@@ -56,10 +73,24 @@
           Square310x310Logo="Assets\PDXPORTRAITCREATOR-Square310x310Logo.png"
           Square71x71Logo="Assets\PDXPORTRAITCREATOR-Square71x71Logo.png" />
       </uap:VisualElements>
+
+      <!--
+        The folder a package is installed in has its version in its name, so a
+        path into it is gone after an update. The alias is a path that stays,
+        which other programs, such as pdx-portrait, start the application by.
+      -->
+      <Extensions>
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="pdx-portrait-creator.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias>
+            <uap5:ExecutionAlias Alias="pdx-portrait-creator.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+      </Extensions>
     </Application>
   </Applications>
 
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
   </Capabilities>
 </Package>

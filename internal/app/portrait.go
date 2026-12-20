@@ -62,7 +62,8 @@ type portrait struct {
 }
 
 // basis is what a character started from: nothing but the template
-// ethnicity, an ethnicity, or a character of the game.
+// ethnicity, an ethnicity, a character of the game, or a DNA from the
+// clipboard or that the application was started with.
 type basis struct {
 	kind basisKind
 
@@ -88,6 +89,7 @@ const (
 	basisEthnicity
 	basisCharacter
 	basisClipboard
+	basisOpened
 )
 
 // describe is what the portrait shows of a basis: what it is and the key the
@@ -105,6 +107,12 @@ func (b basis) describe() string {
 		}
 
 		return b.key + " from the clipboard"
+	case basisOpened:
+		if b.key == "" {
+			return "a DNA string"
+		}
+
+		return b.key
 	default:
 		return "Scratch"
 	}
@@ -509,11 +517,19 @@ func (a *App) pollPortrait() {
 	case a.portrait.problem != nil:
 		warn(a.portrait.problem)
 		a.setStatus("The portrait could not be loaded")
+
+		// The character asked for waits for folders that can be read, which
+		// the welcome screen says how to get.
+		if a.opening != nil {
+			a.state.welcome = true
+		}
 	case len(a.portrait.diagnostics) > 0:
 		a.setStatus("Loaded the portrait, with %d problems", len(a.portrait.diagnostics))
 	default:
 		a.setStatus("Loaded the portrait")
 	}
+
+	a.openRequested()
 }
 
 // hasFolders reports whether any game or mod folder is configured.
