@@ -18,6 +18,46 @@ type Placement struct {
 // bar and drag it into view.
 const minimumVisible = 100
 
+// The size the window is created in, before it gets its own. raylib centres a
+// window as it creates it, with numbers that cannot be negative, so one larger
+// than the screen ends up two billion pixels away from it. A Mac closes the
+// application for that. Every screen has room for this size.
+const (
+	openingWidth  = 640
+	openingHeight = 480
+)
+
+// largestShareOfMonitor keeps the window the application sizes by itself from
+// covering the whole screen, which its title bar and the menu bar or task bar
+// of the system need some of.
+const largestShareOfMonitor = 0.9
+
+// sizeOnMonitor gives the window a size, or as much of it as its monitor has
+// room for, in the middle of the monitor.
+func sizeOnMonitor(width, height int) {
+	monitor := rl.GetCurrentMonitor()
+	origin := rl.GetMonitorPosition(monitor)
+
+	placement := Centred(width, height, int(origin.X), int(origin.Y), rl.GetMonitorWidth(monitor), rl.GetMonitorHeight(monitor))
+
+	rl.SetWindowSize(placement.Width, placement.Height)
+	rl.SetWindowPosition(placement.X, placement.Y)
+}
+
+// Centred is a window of a size in the middle of a monitor's area, made smaller
+// where the monitor has no room for it.
+func Centred(width, height, x, y, monitorWidth, monitorHeight int) Placement {
+	width = min(width, int(float32(monitorWidth)*largestShareOfMonitor))
+	height = min(height, int(float32(monitorHeight)*largestShareOfMonitor))
+
+	return Placement{
+		X:      x + (monitorWidth-width)/2,
+		Y:      y + (monitorHeight-height)/2,
+		Width:  width,
+		Height: height,
+	}
+}
+
 // Place puts the window where a placement says. A position that is on no
 // monitor any more, such as one on a monitor since unplugged, is left to the
 // system. A hidden window is not maximized, since maximizing shows it.
