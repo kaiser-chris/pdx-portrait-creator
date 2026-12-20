@@ -3,7 +3,13 @@ package app
 /*
 #cgo windows LDFLAGS: -lopengl32
 #cgo linux LDFLAGS: -lGL
+#cgo darwin CFLAGS: -DGL_SILENCE_DEPRECATION
+#cgo darwin LDFLAGS: -framework OpenGL
+#ifdef __APPLE__
+#include <OpenGL/gl.h>
+#else
 #include <GL/gl.h>
+#endif
 
 static const char *rendererName(void) {
 	return (const char *)glGetString(GL_RENDERER);

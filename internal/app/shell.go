@@ -130,30 +130,30 @@ func (a *App) menuBar() {
 	defer imgui.EndMainMenuBar()
 
 	if imgui.BeginMenu("File") {
-		if imgui.MenuItemBoolV(gui.Iconed(gui.IconNewPortrait, "New Portrait..."), "Ctrl+N", false, a.canStartOver()) {
+		if imgui.MenuItemBoolV(gui.Iconed(gui.IconNewPortrait, "New Portrait..."), shortcut("N"), false, a.canStartOver()) {
 			a.startOver()
 		}
 
 		// Why a new portrait cannot be started, where it cannot.
 		if !a.hasFolders() && imgui.IsItemHoveredV(imgui.HoveredFlagsAllowWhenDisabled) {
-			imgui.SetTooltip("Add the game's folder in Settings (Ctrl+,) first")
+			imgui.SetTooltip("Add the game's folder in Settings (" + shortcut(",") + ") first")
 		}
 
 		imgui.Separator()
 
 		if a.state.mode == modeModifiers {
-			if imgui.MenuItemBoolV(gui.Iconed(gui.IconSave, labelSaveModifier), "Ctrl+S", false, a.canSaveModifier()) {
+			if imgui.MenuItemBoolV(gui.Iconed(gui.IconSave, labelSaveModifier), shortcut("S"), false, a.canSaveModifier()) {
 				a.saveModifier()
 			}
 
 			imgui.Separator()
 		}
 
-		if imgui.MenuItemBoolV(gui.Iconed(gui.IconSave, labelSave), "Ctrl+S", false, a.canSave()) {
+		if imgui.MenuItemBoolV(gui.Iconed(gui.IconSave, labelSave), shortcut("S"), false, a.canSave()) {
 			a.save()
 		}
 
-		if imgui.MenuItemBoolV(gui.Iconed(gui.IconSaveAs, labelSaveToFile), "Ctrl+Shift+S", false, a.canSave()) {
+		if imgui.MenuItemBoolV(gui.Iconed(gui.IconSaveAs, labelSaveToFile), shortcut("Shift+S"), false, a.canSave()) {
 			a.saveToFile()
 		}
 
@@ -173,7 +173,7 @@ func (a *App) menuBar() {
 
 		imgui.Separator()
 
-		if imgui.MenuItemBoolV(gui.Iconed(gui.IconCamera, labelExportImage), "Ctrl+E", false, a.canExport()) {
+		if imgui.MenuItemBoolV(gui.Iconed(gui.IconCamera, labelExportImage), shortcut("E"), false, a.canExport()) {
 			a.openExport()
 		}
 
@@ -199,7 +199,7 @@ func (a *App) menuBar() {
 	}
 
 	if imgui.BeginMenu("Settings") {
-		imgui.MenuItemBoolPtr(gui.Iconed(gui.IconSettings, "Open Settings"), "Ctrl+,", &a.state.showSettings)
+		imgui.MenuItemBoolPtr(gui.Iconed(gui.IconSettings, "Open Settings"), shortcut(","), &a.state.showSettings)
 
 		imgui.EndMenu()
 	}
